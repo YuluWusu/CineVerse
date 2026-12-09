@@ -127,9 +127,22 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult ThemPhim(PHIM phim, HttpPostedFileBase fileUpload, string[] selectedTheLoais)
         {
+            if (string.IsNullOrWhiteSpace(phim.TEN_PHIM))
+                ModelState.AddModelError("TEN_PHIM", "Tên phim không được để trống.");
+            if (!phim.THOILUONG.HasValue || phim.THOILUONG.Value <= 0)
+                ModelState.AddModelError("THOILUONG", "Thời lượng phim phải lớn hơn 0 phút.");
+
+            var validAges = new[] { "P", "T13", "T16", "T18" };
+            if (string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) || !validAges.Contains(phim.GIOI_HAN_TUOI.Trim()))
+                phim.GIOI_HAN_TUOI = "P";
+            var validStatuses = new[] { "Đang chiếu", "Sắp chiếu", "Ngừng chiếu" };
+            if (string.IsNullOrWhiteSpace(phim.TRANGTHAI) || !validStatuses.Contains(phim.TRANGTHAI.Trim()))
+                phim.TRANGTHAI = "Đang chiếu";
+
             if (ModelState.IsValid)
             {
                 phim.MA_PHIM = movieService.GenerateNextMovieId();
+                phim.TEN_PHIM = phim.TEN_PHIM.Trim();
 
                 if (fileUpload != null && fileUpload.ContentLength > 0)
                 {
@@ -146,8 +159,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     {
                         foreach (var maTl in selectedTheLoais)
                         {
-                            var cleanTl = maTl.Trim();
-                            var tl = context.THELOAIs.Find(cleanTl);
+                            var cleanTl = (maTl ?? "").Trim();
+                            var tl = context.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == cleanTl);
                             if (tl != null) phim.THELOAIs.Add(tl);
                         }
                     }
@@ -182,15 +195,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult SuaPhim(PHIM phim, HttpPostedFileBase fileUpload, string[] selectedTheLoais)
         {
+            if (string.IsNullOrWhiteSpace(phim.TEN_PHIM))
+                ModelState.AddModelError("TEN_PHIM", "Tên phim không được để trống.");
+            if (!phim.THOILUONG.HasValue || phim.THOILUONG.Value <= 0)
+                ModelState.AddModelError("THOILUONG", "Thời lượng phim phải lớn hơn 0 phút.");
+
             if (ModelState.IsValid)
             {
-                string cleanId = phim.MA_PHIM.Trim();
+                string cleanId = (phim.MA_PHIM ?? "").Trim();
                 using (var context = new QL_VEPHIMEntities())
                 {
                     var p = context.PHIMs.Include(x => x.THELOAIs).FirstOrDefault(x => x.MA_PHIM.Trim() == cleanId);
                     if (p != null)
                     {
-                        p.TEN_PHIM = phim.TEN_PHIM;
+                        p.TEN_PHIM = phim.TEN_PHIM.Trim();
                         p.THOILUONG = phim.THOILUONG;
                         p.NGAYKHOICHIEU = phim.NGAYKHOICHIEU;
                         p.MOTA = phim.MOTA;
@@ -213,8 +231,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                         {
                             foreach (var maTl in selectedTheLoais)
                             {
-                                var cleanTl = maTl.Trim();
-                                var tl = context.THELOAIs.Find(cleanTl);
+                                var cleanTl = (maTl ?? "").Trim();
+                                var tl = context.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == cleanTl);
                                 if (tl != null) p.THELOAIs.Add(tl);
                             }
                         }
@@ -273,10 +291,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult ThemRap(RAPCHIEU rap)
         {
+            if (string.IsNullOrWhiteSpace(rap.TEN_RAP))
+                ModelState.AddModelError("TEN_RAP", "Tên rạp không được để trống.");
+            if (rap.SO_PHONG_TOIDA.HasValue && rap.SO_PHONG_TOIDA.Value <= 0)
+                ModelState.AddModelError("SO_PHONG_TOIDA", "Số phòng tối đa phải lớn hơn 0.");
+
             if (ModelState.IsValid)
             {
                 rap.MA_RAP = cinemaService.GenerateNextCinemaId();
                 cinemaService.AddCinema(rap);
+                TempData["Success"] = $"Thêm rạp '{rap.TEN_RAP}' thành công!";
                 return RedirectToAction("QuanLyRap");
             }
             return View(rap);
@@ -293,9 +317,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult SuaRap(RAPCHIEU rap)
         {
+            if (string.IsNullOrWhiteSpace(rap.TEN_RAP))
+                ModelState.AddModelError("TEN_RAP", "Tên rạp không được để trống.");
+            if (rap.SO_PHONG_TOIDA.HasValue && rap.SO_PHONG_TOIDA.Value <= 0)
+                ModelState.AddModelError("SO_PHONG_TOIDA", "Số phòng tối đa phải lớn hơn 0.");
+
             if (ModelState.IsValid)
             {
                 cinemaService.UpdateCinema(rap);
+                TempData["Success"] = $"Cập nhật rạp '{rap.TEN_RAP}' thành công!";
                 return RedirectToAction("QuanLyRap");
             }
             return View(rap);
@@ -306,10 +336,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (!cinemaService.CanDeleteCinema(id))
             {
-                TempData["Error"] = "Không thể xóa rạp này vì đang có phòng chiếu trực thuộc.";
+                TempData["Error"] = "Không thể xóa rạp này vì đang có phòng chiếu hoặc nhân viên trực thuộc.";
                 return RedirectToAction("QuanLyRap");
             }
             cinemaService.DeleteCinema(id);
+            TempData["Success"] = "Đã xóa rạp chiếu thành công!";
             return RedirectToAction("QuanLyRap");
         }
 
@@ -332,10 +363,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult ThemPhong(PHONGCHIEU phong)
         {
+            if (string.IsNullOrWhiteSpace(phong.TEN_PHONG))
+                ModelState.AddModelError("TEN_PHONG", "Tên phòng không được để trống.");
+            if (string.IsNullOrWhiteSpace(phong.MA_RAP))
+                ModelState.AddModelError("MA_RAP", "Vui lòng chọn rạp chiếu.");
+            if (phong.SO_HANG.HasValue && (phong.SO_HANG.Value < 1 || phong.SO_HANG.Value > 15))
+                ModelState.AddModelError("SO_HANG", "Số hàng ghế phải từ 1 đến 15.");
+            if (phong.SO_COT.HasValue && (phong.SO_COT.Value < 4 || phong.SO_COT.Value > 18))
+                ModelState.AddModelError("SO_COT", "Số cột ghế phải từ 4 đến 18.");
+
             if (ModelState.IsValid)
             {
                 phong.MA_PHONG = cinemaService.GenerateNextRoomId();
                 cinemaService.AddRoomAndGenerateSeats(phong);
+                TempData["Success"] = $"Đã tạo phòng '{phong.TEN_PHONG}' ({phong.SO_HANG}x{phong.SO_COT} ghế) thành công!";
                 return RedirectToAction("QuanLyPhong");
             }
             ViewBag.MA_RAP = new SelectList(cinemaService.GetAllCinemas(), "MA_RAP", "TEN_RAP", phong.MA_RAP);
@@ -354,9 +395,13 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult SuaPhong(PHONGCHIEU phong)
         {
+            if (string.IsNullOrWhiteSpace(phong.TEN_PHONG))
+                ModelState.AddModelError("TEN_PHONG", "Tên phòng không được để trống.");
+
             if (ModelState.IsValid)
             {
                 cinemaService.UpdateRoom(phong);
+                TempData["Success"] = $"Cập nhật phòng '{phong.TEN_PHONG}' thành công!";
                 return RedirectToAction("QuanLyPhong");
             }
             ViewBag.MA_RAP = new SelectList(cinemaService.GetAllCinemas(), "MA_RAP", "TEN_RAP", phong.MA_RAP);
@@ -368,10 +413,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (!cinemaService.CanDeleteRoom(id))
             {
-                TempData["Error"] = "Không thể xóa phòng này vì đang có lịch chiếu diễn ra tại đây.";
+                TempData["Error"] = "Không thể xóa phòng này vì đang có lịch chiếu hoặc vé gắn với ghế của phòng.";
                 return RedirectToAction("QuanLyPhong");
             }
             cinemaService.DeleteRoom(id);
+            TempData["Success"] = "Đã xóa phòng chiếu thành công!";
             return RedirectToAction("QuanLyPhong");
         }
 
@@ -422,6 +468,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult ThemLichChieu(LICHCHIEU lichChieu)
         {
+            if (lichChieu.GIATVE_PHUTROI.HasValue && lichChieu.GIATVE_PHUTROI.Value < 0)
+            {
+                TempData["Error"] = "Giá vé phụ trội không được nhỏ hơn 0.";
+                ModelState.AddModelError("GIATVE_PHUTROI", "Giá vé phụ trội không hợp lệ.");
+            }
             if (ModelState.IsValid)
             {
                 if (scheduleService.IsDuplicateSchedule(lichChieu.MA_PHONG, lichChieu.MA_KHUNGGIO, lichChieu.NGAYCHIEU))
@@ -432,6 +483,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 {
                     lichChieu.MA_LICHCHIEU = scheduleService.GenerateNextScheduleId();
                     scheduleService.AddSchedule(lichChieu);
+                    TempData["Success"] = $"Thêm lịch chiếu {lichChieu.MA_LICHCHIEU} thành công!";
                     return RedirectToAction("QuanLyLichChieu");
                 }
             }
@@ -486,6 +538,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult SuaLichChieu(LICHCHIEU lichChieu)
         {
+            if (lichChieu.GIATVE_PHUTROI.HasValue && lichChieu.GIATVE_PHUTROI.Value < 0)
+            {
+                TempData["Error"] = "Giá vé phụ trội không được nhỏ hơn 0.";
+                ModelState.AddModelError("GIATVE_PHUTROI", "Giá vé phụ trội không hợp lệ.");
+            }
             if (ModelState.IsValid)
             {
                 if (scheduleService.IsDuplicateSchedule(lichChieu.MA_PHONG, lichChieu.MA_KHUNGGIO, lichChieu.NGAYCHIEU, lichChieu.MA_LICHCHIEU))
@@ -495,6 +552,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 else
                 {
                     scheduleService.UpdateSchedule(lichChieu);
+                    TempData["Success"] = "Cập nhật lịch chiếu thành công!";
                     return RedirectToAction("QuanLyLichChieu");
                 }
             }
@@ -545,7 +603,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult CapNhatTrangThaiVe(string id, string status)
         {
-            ticketService.UpdateTicketStatus(id, status);
+            var validStatuses = new[] { "Đã đặt", "Đã thanh toán", "Đã check-in", "Đã hủy" };
+            if (string.IsNullOrWhiteSpace(status) || !validStatuses.Contains(status.Trim()))
+            {
+                TempData["Error"] = "Trạng thái vé không hợp lệ.";
+                return RedirectToAction("QuanLyVe");
+            }
+            ticketService.UpdateTicketStatus(id, status.Trim());
+            TempData["Success"] = "Cập nhật trạng thái vé thành công!";
             return RedirectToAction("QuanLyVe");
         }
 
@@ -608,9 +673,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             string cleanId = maDonHang.Trim();
             using (var context = new QL_VEPHIMEntities())
             {
-                var donHang = context.DONHANGs.Include(d => d.VEs).FirstOrDefault(d => d.MA_DONHANG.Trim() == cleanId);
+                var donHang = context.DONHANGs
+                    .Include(d => d.VEs)
+                    .Include(d => d.CHITIET_BAPNUOC)
+                    .FirstOrDefault(d => d.MA_DONHANG.Trim() == cleanId);
                 if (donHang != null)
                 {
+                    bool wasPaid = string.Equals(donHang.TRANGTHAI, "DaThanhToan", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(donHang.TRANGTHAITHANHTOAN, "DaThanhToan", StringComparison.OrdinalIgnoreCase);
+                    bool wasCancelled = string.Equals(donHang.TRANGTHAI, "DaHuy", StringComparison.OrdinalIgnoreCase);
+
                     if (!string.IsNullOrEmpty(trangThaiThanhToan))
                     {
                         donHang.TRANGTHAITHANHTOAN = trangThaiThanhToan;
@@ -619,7 +691,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                             donHang.TRANGTHAI = "DaThanhToan";
                             foreach (var ve in donHang.VEs)
                             {
-                                ve.TRANGTHAI = "Đã thanh toán";
+                                if (ve.TRANGTHAI != "Đã check-in") ve.TRANGTHAI = "Đã thanh toán";
+                            }
+                            if (!wasPaid && !string.IsNullOrWhiteSpace(donHang.MA_KHACHHANG))
+                            {
+                                LoyaltyService.Instance.CongDiemVaXetHang(donHang.MA_KHACHHANG, donHang.TONGTIEN, context);
                             }
                         }
                         else if (trangThaiThanhToan == "DaHuy")
@@ -628,6 +704,21 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                             foreach (var ve in donHang.VEs)
                             {
                                 ve.TRANGTHAI = "Đã hủy";
+                            }
+                            if (!wasCancelled)
+                            {
+                                foreach (var ct in donHang.CHITIET_BAPNUOC)
+                                {
+                                    string spId = (ct.MA_SANPHAM ?? "").Trim();
+                                    var sp = context.BAPNUOCs.FirstOrDefault(b => b.MA_SANPHAM.Trim() == spId);
+                                    if (sp != null) sp.SOLUONGTON += ct.SOLUONG;
+                                }
+                                if (!string.IsNullOrWhiteSpace(donHang.MA_KM))
+                                {
+                                    string kmId = donHang.MA_KM.Trim();
+                                    var km = context.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == kmId);
+                                    if (km != null && km.SO_LUOT_DADUNG > 0) km.SO_LUOT_DADUNG -= 1;
+                                }
                             }
                         }
                     }
@@ -681,10 +772,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (!customerService.CanDeleteCustomer(id))
             {
-                TempData["Error"] = "Không thể xóa tài khoản này vì khách hàng đã có lịch sử đặt vé.";
+                TempData["Error"] = "Không thể xóa tài khoản này vì là Quản trị viên/Nhân viên hoặc đã có lịch sử đặt vé.";
                 return RedirectToAction("QuanLyKhachHang");
             }
             customerService.DeleteCustomer(id);
+            TempData["Success"] = "Đã xóa tài khoản khách hàng thành công!";
             return RedirectToAction("QuanLyKhachHang");
         }
 
@@ -704,13 +796,23 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult ThemKhungGio(string gioBatDau, string gioKetThuc)
         {
-            if (!string.IsNullOrEmpty(gioBatDau) && !string.IsNullOrEmpty(gioKetThuc))
+            if (TimeSpan.TryParse(gioBatDau, out TimeSpan tsStart) && TimeSpan.TryParse(gioKetThuc, out TimeSpan tsEnd))
             {
+                if (tsStart >= tsEnd)
+                {
+                    TempData["Error"] = "Giờ kết thúc phải lớn hơn giờ bắt đầu.";
+                    return View();
+                }
+                if (scheduleService.IsDuplicateTimeSlot(tsStart, tsEnd))
+                {
+                    TempData["Error"] = "Khung giờ này đã tồn tại trong hệ thống.";
+                    return View();
+                }
                 scheduleService.AddTimeSlot(gioBatDau, gioKetThuc);
                 TempData["Success"] = "Thêm khung giờ thành công!";
                 return RedirectToAction("QuanLyKhungGio");
             }
-            TempData["Error"] = "Vui lòng nhập đầy đủ thông tin.";
+            TempData["Error"] = "Vui lòng nhập đầy đủ và đúng định dạng giờ (HH:mm).";
             return View();
         }
 
@@ -725,10 +827,24 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult SuaKhungGio(string id, string gioBatDau, string gioKetThuc)
         {
-            if (!string.IsNullOrEmpty(gioBatDau) && !string.IsNullOrEmpty(gioKetThuc))
+            if (TimeSpan.TryParse(gioBatDau, out TimeSpan tsStart) && TimeSpan.TryParse(gioKetThuc, out TimeSpan tsEnd))
             {
+                if (tsStart >= tsEnd)
+                {
+                    TempData["Error"] = "Giờ kết thúc phải lớn hơn giờ bắt đầu.";
+                    return RedirectToAction("SuaKhungGio", new { id = id });
+                }
+                if (scheduleService.IsDuplicateTimeSlot(tsStart, tsEnd, id))
+                {
+                    TempData["Error"] = "Khung giờ cập nhật bị trùng với khung giờ khác.";
+                    return RedirectToAction("SuaKhungGio", new { id = id });
+                }
                 scheduleService.UpdateTimeSlot(id, gioBatDau, gioKetThuc);
                 TempData["Success"] = "Cập nhật khung giờ thành công!";
+            }
+            else
+            {
+                TempData["Error"] = "Định dạng giờ không hợp lệ.";
             }
             return RedirectToAction("QuanLyKhungGio");
         }
@@ -762,6 +878,31 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult ThemKhuyenMai(KHUYENMAI km)
         {
+            if (string.IsNullOrWhiteSpace(km.TEN_KM) || string.IsNullOrWhiteSpace(km.MA_CODE))
+            {
+                TempData["Error"] = "Vui lòng nhập đầy đủ tên và mã code khuyến mãi.";
+                return View(km);
+            }
+            if (km.GIAMGIA_PHANTRAM < 1 || km.GIAMGIA_PHANTRAM > 100)
+            {
+                TempData["Error"] = "Phần trăm giảm giá phải từ 1% đến 100%.";
+                return View(km);
+            }
+            if (km.NGAYBATDAU > km.NGAYKETTHUC)
+            {
+                TempData["Error"] = "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.";
+                return View(km);
+            }
+            if (km.GIAMGIA_TOIDA.HasValue && km.GIAMGIA_TOIDA.Value < 0)
+            {
+                TempData["Error"] = "Mức giảm tối đa không được âm.";
+                return View(km);
+            }
+            if (km.SO_LUOT_TOIDA.HasValue && km.SO_LUOT_TOIDA.Value <= 0)
+            {
+                TempData["Error"] = "Số lượt sử dụng tối đa phải lớn hơn 0.";
+                return View(km);
+            }
             if (promotionService.IsCodeExists(km.MA_CODE))
             {
                 TempData["Error"] = "Mã code khuyến mãi đã tồn tại!";
@@ -785,6 +926,21 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult SuaKhuyenMai(KHUYENMAI km)
         {
+            if (string.IsNullOrWhiteSpace(km.TEN_KM) || string.IsNullOrWhiteSpace(km.MA_CODE))
+            {
+                TempData["Error"] = "Vui lòng nhập đầy đủ tên và mã code khuyến mãi.";
+                return View(km);
+            }
+            if (km.GIAMGIA_PHANTRAM < 1 || km.GIAMGIA_PHANTRAM > 100)
+            {
+                TempData["Error"] = "Phần trăm giảm giá phải từ 1% đến 100%.";
+                return View(km);
+            }
+            if (km.NGAYBATDAU > km.NGAYKETTHUC)
+            {
+                TempData["Error"] = "Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.";
+                return View(km);
+            }
             if (promotionService.IsCodeExists(km.MA_CODE, km.MA_KM))
             {
                 TempData["Error"] = "Mã code khuyến mãi đã tồn tại!";
@@ -799,6 +955,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [HttpPost]
         public ActionResult XoaKhuyenMai(string id)
         {
+            if (!promotionService.CanDeletePromotion(id))
+            {
+                TempData["Error"] = "Không thể xóa mã khuyến mãi này vì đã có đơn hàng sử dụng. Bạn hãy chuyển sang trạng thái 'Tạm dừng' hoặc 'Hết hạn'.";
+                return RedirectToAction("QuanLyKhuyenMai");
+            }
             promotionService.DeletePromotion(id);
             TempData["Success"] = "Xóa khuyến mãi thành công!";
             return RedirectToAction("QuanLyKhuyenMai");
@@ -853,6 +1014,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult ThemLoaiGhe(LOAIGHE loaiGhe)
         {
+            var validSeatTypeNames = new[] { "Thường", "VIP", "Đôi" };
+            if (string.IsNullOrWhiteSpace(loaiGhe.TEN_LOAIGHE) || !validSeatTypeNames.Contains(loaiGhe.TEN_LOAIGHE.Trim()))
+            {
+                ModelState.AddModelError("TEN_LOAIGHE", "Tên loại ghế theo chuẩn CSDL chỉ hỗ trợ: Thường, VIP hoặc Đôi.");
+            }
+            if (loaiGhe.GIATVE < 0)
+            {
+                ModelState.AddModelError("GIATVE", "Giá vé không được nhỏ hơn 0.");
+            }
             if (ModelState.IsValid)
             {
                 if (cinemaService.IsSeatTypeNameExists(loaiGhe.TEN_LOAIGHE))
@@ -863,6 +1033,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 loaiGhe.MA_LOAIGHE = cinemaService.GenerateNextSeatTypeId();
                 cinemaService.AddSeatType(loaiGhe);
+                TempData["Success"] = "Thêm loại ghế thành công!";
                 return RedirectToAction("QuanLyLoaiGhe");
             }
             return View(loaiGhe);
@@ -879,6 +1050,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult SuaLoaiGhe(LOAIGHE loaiGhe)
         {
+            var validSeatTypeNames = new[] { "Thường", "VIP", "Đôi" };
+            if (string.IsNullOrWhiteSpace(loaiGhe.TEN_LOAIGHE) || !validSeatTypeNames.Contains(loaiGhe.TEN_LOAIGHE.Trim()))
+            {
+                ModelState.AddModelError("TEN_LOAIGHE", "Tên loại ghế theo chuẩn CSDL chỉ hỗ trợ: Thường, VIP hoặc Đôi.");
+            }
+            if (loaiGhe.GIATVE < 0)
+            {
+                ModelState.AddModelError("GIATVE", "Giá vé không được nhỏ hơn 0.");
+            }
             if (ModelState.IsValid)
             {
                 if (cinemaService.IsSeatTypeNameExists(loaiGhe.TEN_LOAIGHE, loaiGhe.MA_LOAIGHE))

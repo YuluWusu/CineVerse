@@ -129,7 +129,18 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                                       .Distinct()
                                       .ToList();
 
-            // 1. Kiểm tra ghế đã bán trong CSDL chưa
+            // 1. Kiểm tra giới hạn số lượng ghế tối đa trong 1 lần đặt
+            if (seatIds.Count > SeatHoldService.MAX_SEATS_PER_BOOKING)
+            {
+                return Json(new
+                {
+                    success = false,
+                    ruleViolation = true,
+                    message = $"Mỗi lần đặt chỉ được chọn tối đa {SeatHoldService.MAX_SEATS_PER_BOOKING} ghế."
+                });
+            }
+
+            // 2. Kiểm tra ghế đã bán trong CSDL chưa
             var bookedSeats = seatService.GetBookedSeatIds(maLichChieu);
             var soldConflicts = seatIds.Where(s => bookedSeats.Contains(s)).ToList();
             if (soldConflicts.Any())
@@ -141,9 +152,13 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 });
             }
 
-            // 2. Kiểm tra quy tắc rạp: Ghế đôi & Ghế trống đơn mồ côi (Single-seat gap rule)
+            // 3. Lấy cả danh sách ghế đang bị người khác giữ để kiểm tra quy tắc chuẩn xác
+            SeatHoldService.Instance.GetSeatHoldStatus(maLichChieu, holderId, out var otherHeldSeats, out _, out _);
+            var unavailableSeats = bookedSeats.Union(otherHeldSeats, StringComparer.OrdinalIgnoreCase).ToList();
+
+            // 4. Kiểm tra quy tắc rạp: Tối đa 8 ghế, Ghế đôi Sweetbox, Ghế liền kề & Chống ghế mồ côi
             var allSeatsInRoom = seatService.GetSeatsByRoom(lichChieu.MA_PHONG);
-            if (!SeatHoldService.ValidateSeatRules(allSeatsInRoom, seatIds, bookedSeats, out string ruleWarning))
+            if (!SeatHoldService.ValidateSeatRules(allSeatsInRoom, seatIds, unavailableSeats, out string ruleWarning))
             {
                 return Json(new
                 {

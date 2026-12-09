@@ -23,35 +23,51 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         // ========================== LICHCHIEU ==========================
         public List<LICHCHIEU> GetAllSchedules(string maPhim = null)
         {
-            var lichchieus = db.LICHCHIEUx.Include(l => l.PHIM).Include(l => l.PHONGCHIEU).Include(l => l.KHUNGGIO).AsQueryable();
-            
-            if (!string.IsNullOrEmpty(maPhim))
+            var lichchieus = db.LICHCHIEUx
+                .Include(l => l.PHIM)
+                .Include(l => l.PHONGCHIEU.RAPCHIEU)
+                .Include(l => l.KHUNGGIO)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(maPhim))
             {
-                lichchieus = lichchieus.Where(l => l.MA_PHIM == maPhim);
+                string phimTrim = maPhim.Trim();
+                lichchieus = lichchieus.Where(l => l.MA_PHIM.Trim() == phimTrim);
             }
-            
-            return lichchieus.OrderByDescending(l => l.NGAYCHIEU).ToList();
+
+            return lichchieus.OrderByDescending(l => l.NGAYCHIEU).ThenBy(l => l.MA_KHUNGGIO).ToList();
         }
 
         public LICHCHIEU GetScheduleById(string id)
         {
-            return db.LICHCHIEUx.FirstOrDefault(l => l.MA_LICHCHIEU == id);
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            string trimmed = id.Trim();
+            return db.LICHCHIEUx
+                .Include(l => l.PHIM)
+                .Include(l => l.PHONGCHIEU.RAPCHIEU)
+                .Include(l => l.KHUNGGIO)
+                .FirstOrDefault(l => l.MA_LICHCHIEU.Trim() == trimmed);
         }
 
         public void AddSchedule(LICHCHIEU lichChieu)
         {
+            if (lichChieu.MA_PHIM != null) lichChieu.MA_PHIM = lichChieu.MA_PHIM.Trim();
+            if (lichChieu.MA_PHONG != null) lichChieu.MA_PHONG = lichChieu.MA_PHONG.Trim();
+            if (lichChieu.MA_KHUNGGIO != null) lichChieu.MA_KHUNGGIO = lichChieu.MA_KHUNGGIO.Trim();
             db.LICHCHIEUx.Add(lichChieu);
             db.SaveChanges();
         }
 
         public void UpdateSchedule(LICHCHIEU lichChieu)
         {
-            var l = db.LICHCHIEUx.FirstOrDefault(x => x.MA_LICHCHIEU == lichChieu.MA_LICHCHIEU);
+            if (lichChieu == null || string.IsNullOrWhiteSpace(lichChieu.MA_LICHCHIEU)) return;
+            string trimmed = lichChieu.MA_LICHCHIEU.Trim();
+            var l = db.LICHCHIEUx.FirstOrDefault(x => x.MA_LICHCHIEU.Trim() == trimmed);
             if (l != null)
             {
-                l.MA_PHIM = lichChieu.MA_PHIM;
-                l.MA_PHONG = lichChieu.MA_PHONG;
-                l.MA_KHUNGGIO = lichChieu.MA_KHUNGGIO;
+                l.MA_PHIM = (lichChieu.MA_PHIM ?? "").Trim();
+                l.MA_PHONG = (lichChieu.MA_PHONG ?? "").Trim();
+                l.MA_KHUNGGIO = (lichChieu.MA_KHUNGGIO ?? "").Trim();
                 l.NGAYCHIEU = lichChieu.NGAYCHIEU;
                 l.GIATVE_PHUTROI = lichChieu.GIATVE_PHUTROI;
                 db.SaveChanges();
@@ -60,7 +76,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public void DeleteSchedule(string id)
         {
-            var l = db.LICHCHIEUx.FirstOrDefault(x => x.MA_LICHCHIEU == id);
+            if (string.IsNullOrWhiteSpace(id)) return;
+            string trimmed = id.Trim();
+            var l = db.LICHCHIEUx.FirstOrDefault(x => x.MA_LICHCHIEU.Trim() == trimmed);
             if (l != null)
             {
                 db.LICHCHIEUx.Remove(l);
@@ -70,59 +88,85 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public string GenerateNextScheduleId()
         {
-            string currentMax = db.LICHCHIEUx.Max(l => l.MA_LICHCHIEU);
-            int nextId = 1;
-            if (!string.IsNullOrEmpty(currentMax) && currentMax.StartsWith("LC"))
+            var allIds = db.LICHCHIEUx.Select(l => l.MA_LICHCHIEU).ToList();
+            int maxId = 0;
+            foreach (var raw in allIds)
             {
-                if (int.TryParse(currentMax.Substring(2), out int currId))
+                string id = (raw ?? "").Trim();
+                if (id.StartsWith("LC", StringComparison.OrdinalIgnoreCase) && int.TryParse(id.Substring(2), out int currId) && currId > maxId)
                 {
-                    nextId = currId + 1;
+                    maxId = currId;
                 }
             }
-            return "LC" + nextId.ToString("D3");
+            return "LC" + (maxId + 1).ToString("D3");
         }
 
         public bool IsDuplicateSchedule(string maPhong, string maKhungGio, DateTime? ngayChieu, string excludeId = null)
         {
-            var query = db.LICHCHIEUx.Where(l => 
-                l.MA_PHONG == maPhong && 
-                l.MA_KHUNGGIO == maKhungGio && 
-                l.NGAYCHIEU == ngayChieu);
-                
-            if (!string.IsNullOrEmpty(excludeId))
+            if (string.IsNullOrWhiteSpace(maPhong) || string.IsNullOrWhiteSpace(maKhungGio) || !ngayChieu.HasValue)
+                return false;
+
+            string phongTrim = maPhong.Trim();
+            string kgTrim = maKhungGio.Trim();
+            DateTime targetDate = ngayChieu.Value.Date;
+
+            var query = db.LICHCHIEUx.Where(l =>
+                l.MA_PHONG.Trim() == phongTrim &&
+                l.MA_KHUNGGIO.Trim() == kgTrim &&
+                DbFunctions.TruncateTime(l.NGAYCHIEU) == targetDate);
+
+            if (!string.IsNullOrWhiteSpace(excludeId))
             {
-                query = query.Where(l => l.MA_LICHCHIEU != excludeId);
+                string exTrim = excludeId.Trim();
+                query = query.Where(l => l.MA_LICHCHIEU.Trim() != exTrim);
             }
-            
+
             return query.Any();
         }
 
         public bool CanDeleteSchedule(string id)
         {
-            return !db.VEs.Any(v => v.MA_LICHCHIEU == id);
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            string trimmed = id.Trim();
+            bool hasTickets = db.VEs.Any(v => v.MA_LICHCHIEU.Trim() == trimmed);
+            bool hasOrders = db.DONHANGs.Any(d => d.MA_LICHCHIEU != null && d.MA_LICHCHIEU.Trim() == trimmed);
+            return !hasTickets && !hasOrders;
         }
 
         // ========================== KHUNGGIO ==========================
         public List<KHUNGGIO> GetAllTimeSlots()
         {
-            return db.KHUNGGIOs.ToList();
+            return db.KHUNGGIOs.OrderBy(k => k.GIOBATDAU).ToList();
         }
 
         public KHUNGGIO GetTimeSlotById(string id)
         {
-            return db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO == id);
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            string trimmed = id.Trim();
+            return db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO.Trim() == trimmed);
+        }
+
+        public bool IsDuplicateTimeSlot(TimeSpan start, TimeSpan end, string excludeId = null)
+        {
+            var query = db.KHUNGGIOs.Where(k => k.GIOBATDAU == start && k.GIOKETTHUC == end);
+            if (!string.IsNullOrWhiteSpace(excludeId))
+            {
+                string exTrim = excludeId.Trim();
+                query = query.Where(k => k.MA_KHUNGGIO.Trim() != exTrim);
+            }
+            return query.Any();
         }
 
         public void AddTimeSlot(string gioBatDau, string gioKetThuc)
         {
             var allIds = db.KHUNGGIOs.Select(k => k.MA_KHUNGGIO).ToList();
             int maxId = 0;
-            foreach (var i in allIds)
+            foreach (var raw in allIds)
             {
-                if (!string.IsNullOrEmpty(i) && i.StartsWith("KG"))
+                string i = (raw ?? "").Trim();
+                if (i.StartsWith("KG", StringComparison.OrdinalIgnoreCase) && int.TryParse(i.Substring(2), out int cur) && cur > maxId)
                 {
-                    if (int.TryParse(i.Substring(2), out int cur) && cur > maxId)
-                        maxId = cur;
+                    maxId = cur;
                 }
             }
             string maKg = "KG" + (maxId + 1).ToString("D2");
@@ -142,7 +186,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public void UpdateTimeSlot(string id, string gioBatDau, string gioKetThuc)
         {
-            var kg = db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO == id);
+            if (string.IsNullOrWhiteSpace(id)) return;
+            string trimmed = id.Trim();
+            var kg = db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO.Trim() == trimmed);
             if (kg != null)
             {
                 kg.GIOBATDAU = TimeSpan.Parse(gioBatDau);
@@ -153,7 +199,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public void DeleteTimeSlot(string id)
         {
-            var kg = db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO == id);
+            if (string.IsNullOrWhiteSpace(id)) return;
+            string trimmed = id.Trim();
+            var kg = db.KHUNGGIOs.FirstOrDefault(k => k.MA_KHUNGGIO.Trim() == trimmed);
             if (kg != null)
             {
                 db.KHUNGGIOs.Remove(kg);
@@ -163,7 +211,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public bool CanDeleteTimeSlot(string id)
         {
-            return !db.LICHCHIEUx.Any(l => l.MA_KHUNGGIO == id);
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            string trimmed = id.Trim();
+            return !db.LICHCHIEUx.Any(l => l.MA_KHUNGGIO.Trim() == trimmed);
         }
     }
 }

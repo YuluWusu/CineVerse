@@ -138,11 +138,37 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
             else if (trangThaiThanhToan == "DaHuy")
             {
+                bool wasAlreadyCancelled = string.Equals(order.TRANGTHAI, "DaHuy", StringComparison.OrdinalIgnoreCase);
                 order.TRANGTHAI = "DaHuy";
                 var ves = db.VEs.Where(v => v.MA_DONHANG.Trim() == trimmed).ToList();
                 foreach (var v in ves)
                 {
                     v.TRANGTHAI = "Đã hủy";
+                }
+
+                // Hoàn tồn kho F&B và lượt khuyến mãi nếu đơn chưa từng bị hủy trước đó
+                if (!wasAlreadyCancelled)
+                {
+                    var chiTiets = db.CHITIET_BAPNUOC.Where(c => c.MA_DONHANG.Trim() == trimmed).ToList();
+                    foreach (var ct in chiTiets)
+                    {
+                        string maSp = (ct.MA_SANPHAM ?? "").Trim();
+                        var sp = db.BAPNUOCs.FirstOrDefault(b => b.MA_SANPHAM.Trim() == maSp);
+                        if (sp != null)
+                        {
+                            sp.SOLUONGTON += ct.SOLUONG;
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(order.MA_KM))
+                    {
+                        string kmId = order.MA_KM.Trim();
+                        var km = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == kmId);
+                        if (km != null && km.SO_LUOT_DADUNG > 0)
+                        {
+                            km.SO_LUOT_DADUNG -= 1;
+                        }
+                    }
                 }
             }
 
@@ -233,6 +259,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             if (khachHang == null || lichChieu == null || gheList == null || !gheList.Any())
             {
                 throw new ArgumentException("Thông tin đơn hàng không hợp lệ.");
+            }
+
+            if (gheList.Count > SeatHoldService.MAX_SEATS_PER_BOOKING)
+            {
+                throw new InvalidOperationException($"Mỗi giao dịch chỉ được đặt tối đa {SeatHoldService.MAX_SEATS_PER_BOOKING} ghế.");
             }
 
             string maKhach = khachHang.MA_KHACHHANG.Trim();

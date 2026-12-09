@@ -247,11 +247,47 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             var listGhe = danhSachGhe.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
-                                     .Select(g => g.Trim())
+                                     .Select(g => g.Trim().ToUpper())
                                      .Distinct()
                                      .ToList();
 
             var gioHang = GetGioHang();
+            int existingTicketsInCart = gioHang.Count(i => i.LoaiItem == "VE");
+            var newSeatIds = listGhe.Where(maGhe => !gioHang.Any(i => i.MaItem == $"VE_{lcId}_{maGhe}")).ToList();
+
+            if (existingTicketsInCart + newSeatIds.Count > SeatHoldService.MAX_SEATS_PER_BOOKING)
+            {
+                TempData["ToastMessage"] = $"Giỏ hàng chỉ được giữ tối đa {SeatHoldService.MAX_SEATS_PER_BOOKING} ghế cho 1 đơn hàng.";
+                TempData["ToastType"] = "warning";
+                return RedirectToAction("ChonGhe", "Booking", new { maLichChieu = lcId });
+            }
+
+            // Kiểm tra ghế đã bán trong CSDL
+            var bookedSeats = db.VEs
+                .Where(v => v.MA_LICHCHIEU.Trim() == lcId && v.TRANGTHAI != "Đã hủy")
+                .Select(v => v.MA_GHE)
+                .ToList()
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Select(x => x.Trim().ToUpper())
+                .ToList();
+
+            var soldConflicts = listGhe.Where(g => bookedSeats.Contains(g)).ToList();
+            if (soldConflicts.Any())
+            {
+                TempData["ToastMessage"] = "Một số ghế bạn chọn vừa được người khác đặt mua. Vui lòng chọn lại.";
+                TempData["ToastType"] = "danger";
+                return RedirectToAction("ChonGhe", "Booking", new { maLichChieu = lcId });
+            }
+
+            // Kiểm tra quy tắc rạp (tối đa 8 ghế, ghế đôi, ghế liền kề, chống ghế mồ côi)
+            var seatsInRoom = db.GHEs.Include(g => g.LOAIGHE).Where(g => g.MA_PHONG.Trim() == lc.MA_PHONG.Trim()).ToList();
+            if (!SeatHoldService.ValidateSeatRules(seatsInRoom, listGhe, bookedSeats, out string seatRuleError))
+            {
+                TempData["ToastMessage"] = seatRuleError;
+                TempData["ToastType"] = "warning";
+                return RedirectToAction("ChonGhe", "Booking", new { maLichChieu = lcId });
+            }
+
             int countAdded = 0;
 
             foreach (var maGhe in listGhe)
@@ -511,6 +547,28 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
             db.DONHANGs.Add(donHang);
 
+            // Kiểm tra lần cuối xem có ghế nào trong giỏ đã bị đặt trước khi tạo đơn
+            var ticketItemsInCart = gioHang.Where(i => i.LoaiItem == "VE").ToList();
+            if (ticketItemsInCart.Count > SeatHoldService.MAX_SEATS_PER_BOOKING)
+            {
+                TempData["ToastMessage"] = $"Mỗi đơn hàng chỉ được đặt tối đa {SeatHoldService.MAX_SEATS_PER_BOOKING} ghế.";
+                TempData["ToastType"] = "warning";
+                return RedirectToAction("Index");
+            }
+
+            foreach (var veItem in ticketItemsInCart)
+            {
+                string lcCheck = (veItem.MaLichChieu ?? "").Trim();
+                string gheCheck = (veItem.MaGhe ?? "").Trim();
+                bool daBan = db.VEs.Any(v => v.MA_LICHCHIEU.Trim() == lcCheck && v.MA_GHE.Trim() == gheCheck && v.TRANGTHAI != "Đã hủy");
+                if (daBan)
+                {
+                    TempData["ToastMessage"] = $"Ghế {veItem.TenGhe} đã có người đặt mua trước đó. Vui lòng xóa ghế này khỏi giỏ hàng và chọn ghế khác.";
+                    TempData["ToastType"] = "danger";
+                    return RedirectToAction("Index");
+                }
+            }
+
             // 5. Lưu VEs nếu có
             int soVe = 1;
 
@@ -580,6 +638,24 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 };
 
                 db.CHITIET_BAPNUOC.Add(ct);
+
+                // Cập nhật tồn kho bắp nước
+                string spCode = (item.MaBapNuoc ?? "").Trim();
+                var spDb = db.BAPNUOCs.FirstOrDefault(b => b.MA_SANPHAM.Trim() == spCode);
+                if (spDb != null)
+                {
+                    spDb.SOLUONGTON = Math.Max(0, spDb.SOLUONGTON - item.SoLuong);
+                }
+            }
+
+            // Cập nhật lượt sử dụng khuyến mãi nếu có
+            if (!string.IsNullOrWhiteSpace(maKmDb))
+            {
+                var kmUsed = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == maKmDb);
+                if (kmUsed != null)
+                {
+                    kmUsed.SO_LUOT_DADUNG += 1;
+                }
             }
 
 
@@ -608,9 +684,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 throw new Exception(chiTietLoi, ex);
             }
-            // 7. Cộng điểm tích lũy thành viên nếu có
-            // Cộng điểm thành viên sau khi lưu đơn hàng
-            if (!string.IsNullOrEmpty(maKh))
+            // 7. Cộng điểm tích lũy thành viên khi đơn đã thanh toán
+            if (!string.IsNullOrEmpty(maKh) && form.PhuongThucThanhToan != "TaiQuay")
             {
                 LoyaltyService.Instance.CongDiemVaXetHang(maKh, donHang.TONGTIEN, db);
             }

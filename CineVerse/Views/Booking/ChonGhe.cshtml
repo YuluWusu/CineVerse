@@ -11,169 +11,439 @@
         : "CinéVerse";
     ViewBag.Title = "Chọn ghế ngồi - " + tenPhim;
     Layout = "~/Views/Shared/_Khung.cshtml";
-    var gheDaDat = ViewBag.GheDaDat as List<string> ?? new List<string>();
-    var otherHeldSeats = ViewBag.OtherHeldSeats as List<string> ?? new List<string>();
-    var myHeldSeats = ViewBag.MyHeldSeats as List<string> ?? new List<string>();
+
+    var gheDaDat = (ViewBag.GheDaDat as List<string> ?? new List<string>())
+        .Where(s => !string.IsNullOrEmpty(s))
+        .Select(s => s.Trim().ToUpper())
+        .ToList();
+    var otherHeldSeats = (ViewBag.OtherHeldSeats as List<string> ?? new List<string>())
+        .Where(s => !string.IsNullOrEmpty(s))
+        .Select(s => s.Trim().ToUpper())
+        .ToList();
+    var myHeldSeats = (ViewBag.MyHeldSeats as List<string> ?? new List<string>())
+        .Where(s => !string.IsNullOrEmpty(s))
+        .Select(s => s.Trim().ToUpper())
+        .ToList();
+
     int remainingSeconds = (int)(ViewBag.RemainingSeconds ?? 0);
     decimal phuTroi = (lichChieu != null && lichChieu.GIATVE_PHUTROI.HasValue) ? lichChieu.GIATVE_PHUTROI.Value : 0m;
     var cacHang = (Model != null) ? Model.GroupBy(g => g.SO_HANG).OrderBy(h => h.Key).ToList() : new List<IGrouping<int, GHE>>();
+    int maxCols = (Model != null && Model.Any()) ? Model.Max(g => g.SO_COT) : 0;
+    var aisleAfterCols = SeatHoldService.GetAisleAfterColumns(maxCols);
+    int maxSeatsPerOrder = SeatHoldService.MAX_SEATS_PER_BOOKING;
+    string prevZone = "";
 }
 
 @section Styles {
     <style>
         .checkout-container {
-            padding: 40px 0 80px;
-            background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(232, 184, 75, 0.08) 0%, transparent 70%);
+            padding: 36px 0 80px;
+            background: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(232, 184, 75, 0.10) 0%, transparent 72%);
             min-height: 85vh;
         }
 
-        .seat-wrap {
-            overflow-x: auto;
-            padding: 16px 0 24px;
+        .auditorium-stage {
+            background: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255, 255, 255, 0.035) 0%, rgba(10, 12, 18, 0.65) 100%);
+            border-radius: 16px;
+            padding: 26px 16px 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
         }
 
-        .screen-bar {
-            height: 6px;
-            border-radius: 6px;
-            background: var(--accent);
-            opacity: .8;
-            margin: 0 auto 26px;
-            max-width: 520px;
-            box-shadow: 0 8px 30px var(--accent-glow);
+        /* Curved 3D Cinema Screen */
+        .screen-wrapper {
+            position: relative;
+            max-width: 620px;
+            margin: 0 auto 30px;
+            text-align: center;
+        }
+
+        .screen-curve {
+            height: 28px;
+            border-top: 4px solid #f0c050;
+            border-radius: 50% / 100% 100% 0 0;
+            box-shadow: 0 -8px 26px rgba(232, 184, 75, 0.45), inset 0 14px 24px -10px rgba(232, 184, 75, 0.28);
+            position: relative;
+        }
+
+        .screen-glow {
+            height: 26px;
+            margin: -18px auto 0;
+            width: 88%;
+            background: linear-gradient(180deg, rgba(232, 184, 75, 0.16) 0%, rgba(232, 184, 75, 0.0) 100%);
+            clip-path: polygon(4% 0%, 96% 0%, 100% 100%, 0% 100%);
+            pointer-events: none;
         }
 
         .screen-label {
             text-align: center;
             font-size: 11px;
-            letter-spacing: 4px;
-            color: var(--text-muted);
-            margin-bottom: 18px;
+            letter-spacing: 5px;
+            color: rgba(240, 192, 80, 0.85);
+            margin-top: 4px;
             font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .hall-markers {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 780px;
+            margin: 0 auto 14px;
+            padding: 0 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .exit-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(75, 232, 124, 0.08);
+            border: 1px solid rgba(75, 232, 124, 0.25);
+            color: #6ee7a0;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .seat-wrap {
+            overflow-x: auto;
+            padding: 6px 8px 18px;
+        }
+
+        .seat-grid-inner {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 100%;
+        }
+
+        .zone-divider {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            max-width: 720px;
+            margin: 12px auto 8px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .zone-divider::before,
+        .zone-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+        }
+
+        .zone-divider.vip-zone {
+            color: #e5a623;
+        }
+
+        .zone-divider.vip-zone::before,
+        .zone-divider.vip-zone::after {
+            background: linear-gradient(90deg, transparent, rgba(229, 166, 35, 0.35), transparent);
+        }
+
+        .zone-divider.sweetbox-zone {
+            color: #f472b6;
+        }
+
+        .zone-divider.sweetbox-zone::before,
+        .zone-divider.sweetbox-zone::after {
+            background: linear-gradient(90deg, transparent, rgba(244, 114, 182, 0.4), transparent);
         }
 
         .seat-row {
             display: flex;
+            align-items: center;
             justify-content: center;
-            gap: 7px;
+            gap: 5px;
             margin-bottom: 7px;
         }
 
-        .seat {
-            min-width: 38px;
-            height: 36px;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-            background: var(--bg-hover);
-            color: var(--text-sec);
+        .row-label {
+            width: 24px;
+            text-align: center;
             font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.45);
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .aisle-gap {
+            width: 22px;
+            flex-shrink: 0;
             position: relative;
         }
+
+        .aisle-gap::after {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.12);
+            transform: translate(-50%, -50%);
+        }
+
+        /* Authentic Cinema Chair Silhouette */
+        .seat {
+            width: 34px;
+            height: 32px;
+            border-radius: 8px 8px 5px 5px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-bottom: 4px solid rgba(148, 163, 184, 0.42);
+            background: linear-gradient(180deg, #242b3b 0%, #191e2b 100%);
+            color: #cbd5e1;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+            position: relative;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .seat::before {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 6px;
+            right: 6px;
+            height: 2px;
+            border-radius: 2px;
+            background: rgba(255, 255, 255, 0.14);
+            pointer-events: none;
+        }
+
         .seat:hover:not(.taken):not(.held) {
-            transform: scale(1.1);
-            border-color: #e5a623;
+            transform: translateY(-2px) scale(1.08);
+            border-color: #f0c050;
             color: #fff;
-            z-index: 2;
+            box-shadow: 0 4px 12px rgba(229, 166, 35, 0.35);
+            z-index: 3;
         }
 
+        /* VIP Chair */
         .seat.vip {
-            border-color: rgba(229,166,35,.5);
+            background: linear-gradient(180deg, rgba(229, 166, 35, 0.20) 0%, rgba(161, 108, 16, 0.14) 100%);
+            border-color: rgba(229, 166, 35, 0.55);
+            border-bottom-color: rgba(229, 166, 35, 0.85);
+            color: #fde68a;
         }
 
+        .seat.vip::before {
+            background: rgba(253, 230, 138, 0.4);
+        }
+
+        /* Sweetbox Couple Pod (2 seats joined visually in 1 double pod) */
         .seat.doi {
-            min-width: 66px;
-            border-color: rgba(75,139,232,.6);
+            background: linear-gradient(180deg, rgba(236, 72, 153, 0.24) 0%, rgba(157, 23, 77, 0.22) 100%);
+            border-color: rgba(244, 114, 182, 0.65);
+            border-bottom-color: rgba(236, 72, 153, 0.9);
+            color: #fbcfe8;
         }
 
+        .seat.doi::before {
+            background: rgba(251, 207, 232, 0.45);
+        }
+
+        .seat.doi-left {
+            border-top-right-radius: 2px;
+            border-bottom-right-radius: 2px;
+            border-right-style: dashed;
+            margin-right: -4px;
+        }
+
+        .seat.doi-right {
+            border-top-left-radius: 2px;
+            border-bottom-left-radius: 2px;
+            border-left: none;
+        }
+
+        /* Sold Seat */
         .seat.taken {
-            background: rgba(232,75,75,.15) !important;
-            border-color: rgba(232,75,75,.3) !important;
-            color: var(--text-muted) !important;
+            background: rgba(232, 75, 75, 0.14) !important;
+            border-color: rgba(232, 75, 75, 0.28) !important;
+            border-bottom-color: rgba(232, 75, 75, 0.35) !important;
+            color: rgba(255, 255, 255, 0.28) !important;
             cursor: not-allowed !important;
             text-decoration: line-through;
-            opacity: 0.6;
+            box-shadow: none !important;
         }
 
-        /* Ghế đang được phiên khác giữ chỗ */
+        .seat.taken::before {
+            background: rgba(232, 75, 75, 0.2);
+        }
+
+        /* Held by another user */
         .seat.held {
             background: rgba(255, 140, 0, 0.22) !important;
-            border-color: rgba(255, 140, 0, 0.7) !important;
-            color: #ffaa44 !important;
+            border-color: rgba(255, 140, 0, 0.72) !important;
+            border-bottom-color: rgba(255, 140, 0, 0.92) !important;
+            color: #ffbe6b !important;
             cursor: not-allowed !important;
             animation: pulsateHeld 2.2s infinite ease-in-out;
         }
+
         .seat.held::after {
             content: "⏳";
             font-size: 8px;
             position: absolute;
-            top: 1px;
-            right: 2px;
+            top: 0;
+            right: 1px;
         }
+
         @@keyframes pulsateHeld {
-            0% { opacity: 0.7; }
+            0% { opacity: 0.72; }
             50% { opacity: 1; border-color: rgba(255, 140, 0, 0.95); }
-            100% { opacity: 0.7; }
+            100% { opacity: 0.72; }
         }
 
-        /* Ghế do chính bạn đang chọn */
+        /* Selected by current user */
         .seat.chon {
-            background: var(--accent) !important;
-            color: #111 !important;
-            border-color: var(--accent) !important;
-            font-weight: 700;
-            box-shadow: 0 0 12px rgba(229,166,35,0.45);
-            transform: scale(1.05);
+            background: linear-gradient(180deg, #f5be3b 0%, #d49218 100%) !important;
+            color: #0d0f12 !important;
+            border-color: #ffe08a !important;
+            border-bottom-color: #9e6b0c !important;
+            font-weight: 800;
+            box-shadow: 0 0 14px rgba(229, 166, 35, 0.55);
+            transform: translateY(-1px) scale(1.05);
+            z-index: 2;
         }
 
+        .seat.chon::before {
+            background: rgba(255, 255, 255, 0.55);
+        }
+
+        .seat.doi.chon {
+            background: linear-gradient(180deg, #f472b6 0%, #db2777 100%) !important;
+            color: #fff !important;
+            border-color: #fbcfe8 !important;
+            border-bottom-color: #9d174d !important;
+            box-shadow: 0 0 14px rgba(236, 72, 153, 0.55);
+        }
+
+        /* Legend */
         .legend {
             display: flex;
             gap: 16px;
             justify-content: center;
-            font-size: 13px;
+            font-size: 12.5px;
             color: var(--text-sec);
             flex-wrap: wrap;
-            padding: 10px 0;
-            border-top: 1px solid rgba(255,255,255,0.06);
+            padding: 14px 8px 4px;
+            margin-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
         }
 
         .legend-item {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
         }
 
         .legend-box {
             display: inline-block;
-            width: 16px;
+            width: 18px;
             height: 16px;
-            border-radius: 4px;
-            border: 1px solid var(--border);
-            background: var(--bg-hover);
+            border-radius: 5px 5px 3px 3px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            border-bottom: 3px solid rgba(148, 163, 184, 0.55);
+            background: #1f2636;
+        }
+
+        .rule-tips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.06);
+        }
+
+        .rule-tips span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
         }
 
         .tong-tien {
             font-size: 26px;
-            font-weight: 700;
+            font-weight: 800;
             color: var(--accent);
+        }
+
+        .seat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(229, 166, 35, 0.15);
+            border: 1px solid rgba(229, 166, 35, 0.45);
+            color: #fde68a;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .seat-chip.chip-doi {
+            background: rgba(236, 72, 153, 0.18);
+            border-color: rgba(244, 114, 182, 0.5);
+            color: #fbcfe8;
+        }
+
+        .seat-counter-pill {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 999px;
+            background: rgba(229, 166, 35, 0.14);
+            border: 1px solid rgba(229, 166, 35, 0.35);
+            color: #f0c050;
+        }
+
+        .seat-counter-pill.limit-reached {
+            background: rgba(232, 75, 75, 0.18);
+            border-color: rgba(232, 75, 75, 0.5);
+            color: #ff8080;
         }
 
         .adm-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: 14px;
             overflow: hidden;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
         }
 
         .adm-card-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 16px 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 15px 20px;
             border-bottom: 1px solid var(--border);
-            background: rgba(255,255,255,.02);
+            background: rgba(255, 255, 255, .02);
         }
 
         .adm-card-title {
@@ -182,7 +452,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
-            font-weight: bold;
+            font-weight: 700;
         }
 
         .adm-card-body {
@@ -203,44 +473,55 @@
             gap: 8px;
             transition: all 0.2s;
         }
+
         .btn-adm-primary:hover:not(:disabled) {
             background: #f0b938;
             transform: translateY(-2px);
-            box-shadow: 0 4px 15px rgba(229,166,35,0.4);
+            box-shadow: 0 4px 15px rgba(229, 166, 35, 0.4);
         }
+
         .btn-adm-primary:disabled {
-            opacity: 0.5;
+            opacity: 0.45;
             cursor: not-allowed;
             transform: none !important;
             box-shadow: none !important;
         }
 
         .btn-adm-ghost {
-            background: rgba(255,255,255,.05);
+            background: rgba(255, 255, 255, .05);
             color: var(--text-sec);
-            padding: 12px 20px;
+            padding: 12px 18px;
             border-radius: 8px;
             border: 1px solid var(--border);
             text-decoration: none;
-            display: inline-block;
-        }
-        .btn-adm-ghost:hover {
-            color: #fff;
-            background: rgba(255,255,255,.1);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
         }
 
-        /* Real-time Indicator */
+        .btn-adm-ghost:hover:not(:disabled) {
+            color: #fff;
+            background: rgba(255, 255, 255, .1);
+        }
+
+        .btn-adm-ghost:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
         .live-status-pill {
             font-size: 12px;
             padding: 4px 10px;
             border-radius: 20px;
-            background: rgba(75,232,124,0.15);
+            background: rgba(75, 232, 124, 0.15);
             color: #4be87c;
-            border: 1px solid rgba(75,232,124,0.3);
+            border: 1px solid rgba(75, 232, 124, 0.3);
             display: inline-flex;
             align-items: center;
             gap: 6px;
         }
+
         .pulse-dot {
             width: 7px;
             height: 7px;
@@ -249,6 +530,7 @@
             box-shadow: 0 0 8px #4be87c;
             animation: pulseDot 1.5s infinite;
         }
+
         @@keyframes pulseDot {
             0% { transform: scale(0.9); opacity: 0.7; }
             50% { transform: scale(1.3); opacity: 1; }
@@ -258,8 +540,8 @@
 }
 
 <div class="checkout-container">
-    <div class="container" style="max-width: 960px;">
-        
+    <div class="container" style="max-width: 1060px;">
+
         <!-- Booking Stepper -->
         <div class="d-flex justify-content-center align-items-center gap-2 mb-4 flex-wrap">
             <div class="px-3 py-2 rounded-pill fw-bold text-dark bg-warning d-flex align-items-center gap-2 shadow-sm" style="font-size:14px;">
@@ -277,19 +559,19 @@
 
         @if (TempData["Loi"] != null)
         {
-            <div class="alert alert-danger mb-3" style="background:rgba(232,75,75,.15); color:var(--red); border:1px solid var(--red); border-radius:8px;">
+            <div class="alert alert-danger mb-3" style="background:rgba(232,75,75,.15); color:var(--red); border:1px solid var(--red); border-radius:10px;">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Loi"]
             </div>
         }
 
         @if (TempData["Error"] != null)
         {
-            <div class="alert alert-danger mb-3" style="background:rgba(232,75,75,.15); color:var(--red); border:1px solid var(--red); border-radius:8px;">
+            <div class="alert alert-danger mb-3" style="background:rgba(232,75,75,.15); color:var(--red); border:1px solid var(--red); border-radius:10px;">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i> @TempData["Error"]
             </div>
         }
 
-        <div id="seatRuleAlert" class="alert alert-warning mb-3 d-none" style="background:rgba(229,166,35,0.15); color:#e5a623; border:1px solid rgba(229,166,35,0.4); border-radius:8px;">
+        <div id="seatRuleAlert" class="alert alert-warning mb-3 d-none" style="background:rgba(229,166,35,0.15); color:#f6c656; border:1px solid rgba(229,166,35,0.45); border-radius:10px;">
             <i class="bi bi-exclamation-octagon-fill me-2"></i> <span id="seatRuleMsg"></span>
         </div>
 
@@ -297,7 +579,7 @@
         <div class="adm-card" style="margin-bottom:20px">
             <div class="adm-card-body d-flex flex-wrap justify-content-between align-items-center gap-2" style="padding:15px 20px">
                 <div>
-                    <strong style="font-size:18px; color:#fff;">@(lichChieu != null && lichChieu.PHIM != null && !string.IsNullOrEmpty(lichChieu.PHIM.TEN_PHIM) ? lichChieu.PHIM.TEN_PHIM.Trim() : "Phim CinéVerse")</strong><br />
+                    <strong style="font-size:18px; color:#fff;">@tenPhim</strong><br />
                     <span style="color:var(--text-sec); font-size:14px;">
                         <i class="bi bi-building me-1"></i> @(lichChieu != null && lichChieu.PHONGCHIEU != null && lichChieu.PHONGCHIEU.RAPCHIEU != null && !string.IsNullOrEmpty(lichChieu.PHONGCHIEU.RAPCHIEU.TEN_RAP) ? lichChieu.PHONGCHIEU.RAPCHIEU.TEN_RAP.Trim() : "CinéVerse") &nbsp;·&nbsp;
                         <i class="bi bi-door-open me-1"></i> @(lichChieu != null && lichChieu.PHONGCHIEU != null && !string.IsNullOrEmpty(lichChieu.PHONGCHIEU.TEN_PHONG) ? lichChieu.PHONGCHIEU.TEN_PHONG.Trim() : "") &nbsp;·&nbsp;
@@ -305,17 +587,24 @@
                         <i class="bi bi-clock me-1"></i> @(lichChieu != null && lichChieu.KHUNGGIO != null ? lichChieu.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "")
                     </span>
                 </div>
-                <div class="live-status-pill">
-                    <span class="pulse-dot"></span> Khóa ghế thời gian thực (Live)
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="seat-counter-pill" id="seatCountBadge">Đã chọn: 0 / @maxSeatsPerOrder ghế</span>
+                    <div class="live-status-pill">
+                        <span class="pulse-dot"></span> Giữ ghế thời gian thực (7 phút)
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Sơ đồ ghế ngồi -->
+        <!-- Sơ đồ phòng chiếu thực tế -->
         <div class="adm-card" style="margin-bottom:20px">
             <div class="adm-card-header">
-                <div class="adm-card-title"><i class="bi bi-grid-3x3-gap-fill text-warning"></i> Sơ đồ ghế ngồi</div>
-                <small class="text-muted"><i class="bi bi-shield-check me-1"></i> Ghế được bảo lưu 7 phút khi bạn tiếp tục</small>
+                <div class="adm-card-title">
+                    <i class="bi bi-grid-3x3-gap-fill text-warning"></i> Sơ đồ phòng chiếu
+                </div>
+                <small class="text-muted">
+                    <i class="bi bi-shield-check me-1 text-warning"></i> Tối đa @maxSeatsPerOrder ghế/lần · Ghế cùng hàng chọn liền kề · Sweetbox tự ghép cặp
+                </small>
             </div>
             <div class="adm-card-body">
                 @if (Model == null || !Model.Any())
@@ -331,64 +620,135 @@
                 }
                 else
                 {
-                    <div class="screen-label">MÀN HÌNH CHIẾU</div>
-                    <div class="screen-bar"></div>
+                    <div class="auditorium-stage">
+                        <div class="screen-wrapper">
+                            <div class="screen-curve"></div>
+                            <div class="screen-glow"></div>
+                            <div class="screen-label">MÀN HÌNH CHIẾU</div>
+                        </div>
 
-                    <div class="seat-wrap">
-                        @foreach (var hang in cacHang)
-                        {
-                            <div class="seat-row" data-hang="@hang.Key">
-                                @foreach (var ghe in hang.OrderBy(g => g.SO_COT))
+                        <div class="hall-markers">
+                            <span class="exit-pill"><i class="bi bi-door-open-fill"></i> LỐI VÀO</span>
+                            <span><i class="bi bi-soundwave me-1"></i> Dolby Atmos · 2D Digital</span>
+                            <span class="exit-pill">LỐI RA <i class="bi bi-box-arrow-right"></i></span>
+                        </div>
+
+                        <div class="seat-wrap">
+                            <div class="seat-grid-inner">
+                                @foreach (var hang in cacHang)
                                 {
-                                    string maGhe = ghe.MA_GHE != null ? ghe.MA_GHE.Trim().ToUpper() : "";
-                                    bool daDat = gheDaDat.Contains(maGhe);
-                                    bool otherHold = otherHeldSeats.Contains(maGhe);
-                                    bool myHold = myHeldSeats.Contains(maGhe);
-                                    string tenLoai = (ghe.LOAIGHE != null && !string.IsNullOrEmpty(ghe.LOAIGHE.TEN_LOAIGHE)) ? ghe.LOAIGHE.TEN_LOAIGHE.Trim() : "Thường";
-                                    bool laVIP = (tenLoai == "VIP");
-                                    bool laDoi = (tenLoai.IndexOf("Đôi", StringComparison.OrdinalIgnoreCase) >= 0 || (ghe.MA_LOAIGHE != null && ghe.MA_LOAIGHE.Trim() == "LG03"));
+                                    var rowSeats = hang.OrderBy(g => g.SO_COT).ToList();
+                                    string firstSeatName = rowSeats.Any() && !string.IsNullOrEmpty(rowSeats[0].SOGHE) ? rowSeats[0].SOGHE.Trim() : "";
+                                    string rowLetter = (!string.IsNullOrEmpty(firstSeatName) && char.IsLetter(firstSeatName[0]))
+                                        ? firstSeatName[0].ToString().ToUpper()
+                                        : ((char)('A' + Math.Max(0, hang.Key - 1))).ToString();
 
-                                    string lop = "seat";
-                                    if (laVIP) { lop += " vip"; }
-                                    if (laDoi) { lop += " doi"; }
+                                    // Xác định khu vực chính của hàng để hiển thị vạch phân khu thực tế
+                                    bool rowHasDoi = rowSeats.Any(g => (g.MA_LOAIGHE != null && g.MA_LOAIGHE.Trim() == "LG03") || (g.LOAIGHE != null && g.LOAIGHE.TEN_LOAIGHE != null && g.LOAIGHE.TEN_LOAIGHE.IndexOf("Đôi", StringComparison.OrdinalIgnoreCase) >= 0));
+                                    bool rowHasVip = rowSeats.Any(g => (g.MA_LOAIGHE != null && g.MA_LOAIGHE.Trim() == "LG02") || (g.LOAIGHE != null && g.LOAIGHE.TEN_LOAIGHE != null && g.LOAIGHE.TEN_LOAIGHE.Trim() == "VIP"));
+                                    string currentZone = rowHasDoi ? "SWEETBOX" : (rowHasVip ? "VIP" : "STANDARD");
 
-                                    if (daDat) { lop += " taken"; }
-                                    else if (otherHold) { lop += " held"; }
-                                    else if (myHold) { lop += " chon"; }
+                                    if (currentZone != prevZone)
+                                    {
+                                        if (currentZone == "VIP")
+                                        {
+                                            <div class="zone-divider vip-zone"><i class="bi bi-star-fill"></i> KHU VỰC VIP · TẦM NHÌN ĐẸP NHẤT <i class="bi bi-star-fill"></i></div>
+                                        }
+                                        else if (currentZone == "SWEETBOX")
+                                        {
+                                            <div class="zone-divider sweetbox-zone"><i class="bi bi-heart-fill"></i> HÀNG GHẾ ĐÔI SWEETBOX (ĐẶT THEO CẶP) <i class="bi bi-heart-fill"></i></div>
+                                        }
+                                        prevZone = currentZone;
+                                    }
 
-                                    string soGheHienThi = !string.IsNullOrEmpty(ghe.SOGHE) ? ghe.SOGHE.Trim() : maGhe;
-                                    decimal donGiaGhe = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + phuTroi;
-                                    string gia = donGiaGhe.ToString("0");
-                                    string tieuDeGhe = tenLoai + " (" + soGheHienThi + ") - " + String.Format("{0:0,0}", donGiaGhe) + "đ";
-                                    if (daDat) { tieuDeGhe += " [Đã bán]"; }
-                                    else if (otherHold) { tieuDeGhe += " [Đang có người giữ]"; }
+                                    <div class="seat-row" data-hang="@hang.Key" data-rowletter="@rowLetter">
+                                        <span class="row-label">@rowLetter</span>
+                                        @for (int idx = 0; idx < rowSeats.Count; idx++)
+                                        {
+                                            var ghe = rowSeats[idx];
+                                            string maGhe = ghe.MA_GHE != null ? ghe.MA_GHE.Trim().ToUpper() : "";
+                                            bool daDat = gheDaDat.Contains(maGhe);
+                                            bool otherHold = otherHeldSeats.Contains(maGhe);
+                                            bool myHold = myHeldSeats.Contains(maGhe);
+                                            string tenLoai = (ghe.LOAIGHE != null && !string.IsNullOrEmpty(ghe.LOAIGHE.TEN_LOAIGHE)) ? ghe.LOAIGHE.TEN_LOAIGHE.Trim() : "Thường";
+                                            bool laVIP = (tenLoai == "VIP" || (ghe.MA_LOAIGHE != null && ghe.MA_LOAIGHE.Trim() == "LG02"));
+                                            bool laDoi = (tenLoai.IndexOf("Đôi", StringComparison.OrdinalIgnoreCase) >= 0 || (ghe.MA_LOAIGHE != null && ghe.MA_LOAIGHE.Trim() == "LG03"));
 
-                                    <button type="button"
-                                            class="@lop"
-                                            id="btn-seat-@maGhe"
-                                            data-ma="@maGhe"
-                                            data-soghe="@soGheHienThi"
-                                            data-hang="@ghe.SO_HANG"
-                                            data-cot="@ghe.SO_COT"
-                                            data-loai="@tenLoai"
-                                            data-gia="@gia"
-                                            @(daDat || otherHold ? "disabled" : "")
-                                            title="@tieuDeGhe">
-                                        @soGheHienThi
-                                    </button>
+                                            string lop = "seat";
+                                            if (laVIP) { lop += " vip"; }
+                                            if (laDoi)
+                                            {
+                                                lop += " doi";
+                                                if (ghe.SO_COT % 2 == 1) { lop += " doi-left"; }
+                                                else { lop += " doi-right"; }
+                                            }
+
+                                            if (daDat) { lop += " taken"; }
+                                            else if (otherHold) { lop += " held"; }
+                                            else if (myHold) { lop += " chon"; }
+
+                                            // Tìm mã ghế ghép cặp Sweetbox (cột lẻ <-> cột chẵn liền kề)
+                                            string partnerMa = "";
+                                            if (laDoi)
+                                            {
+                                                int partnerCol = (ghe.SO_COT % 2 == 1) ? (ghe.SO_COT + 1) : (ghe.SO_COT - 1);
+                                                var partnerSeat = rowSeats.FirstOrDefault(x => x.SO_COT == partnerCol && ((x.MA_LOAIGHE != null && x.MA_LOAIGHE.Trim() == "LG03") || (x.LOAIGHE != null && x.LOAIGHE.TEN_LOAIGHE != null && x.LOAIGHE.TEN_LOAIGHE.IndexOf("Đôi", StringComparison.OrdinalIgnoreCase) >= 0)));
+                                                if (partnerSeat != null && partnerSeat.MA_GHE != null)
+                                                {
+                                                    partnerMa = partnerSeat.MA_GHE.Trim().ToUpper();
+                                                }
+                                            }
+
+                                            string soGheHienThi = !string.IsNullOrEmpty(ghe.SOGHE) ? ghe.SOGHE.Trim() : maGhe;
+                                            decimal donGiaGhe = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + phuTroi;
+                                            string gia = donGiaGhe.ToString("0");
+                                            string tieuDeGhe = tenLoai + " (" + soGheHienThi + ") - " + String.Format("{0:0,0}", donGiaGhe) + "đ";
+                                            if (laDoi) { tieuDeGhe += " · Tự động ghép cặp đôi"; }
+                                            if (daDat) { tieuDeGhe += " [Đã bán]"; }
+                                            else if (otherHold) { tieuDeGhe += " [Đang có người giữ]"; }
+
+                                            <button type="button"
+                                                    class="@lop"
+                                                    id="btn-seat-@maGhe"
+                                                    data-ma="@maGhe"
+                                                    data-soghe="@soGheHienThi"
+                                                    data-hang="@ghe.SO_HANG"
+                                                    data-cot="@ghe.SO_COT"
+                                                    data-loai="@tenLoai"
+                                                    data-doi="@(laDoi ? "1" : "0")"
+                                                    data-partner="@partnerMa"
+                                                    data-gia="@gia"
+                                                    @(daDat || otherHold ? "disabled" : "")
+                                                    title="@tieuDeGhe">
+                                                @soGheHienThi
+                                            </button>
+
+                                            if (aisleAfterCols.Contains(ghe.SO_COT) && idx < rowSeats.Count - 1)
+                                            {
+                                                <span class="aisle-gap" title="Lối đi"></span>
+                                            }
+                                        }
+                                        <span class="row-label">@rowLetter</span>
+                                    </div>
                                 }
                             </div>
-                        }
-                    </div>
+                        </div>
 
-                    <!-- Bảng Chú Thích (4 Trạng thái trực quan) -->
-                    <div class="legend">
-                        <div class="legend-item"><span class="legend-box"></span> Ghế thường</div>
-                        <div class="legend-item"><span class="legend-box" style="border-color:rgba(229,166,35,.7)"></span> VIP</div>
-                        <div class="legend-item"><span class="legend-box" style="border-color:rgba(75,139,232,.7); width:28px;"></span> Ghế đôi</div>
-                        <div class="legend-item"><span class="legend-box" style="background:#e5a623; border-color:#e5a623;"></span> Đang chọn (Bạn)</div>
-                        <div class="legend-item"><span class="legend-box" style="background:rgba(255,140,0,0.3); border-color:#ff9800;"></span> Đang giữ chỗ (Người khác ⏳)</div>
-                        <div class="legend-item"><span class="legend-box" style="background:rgba(232,75,75,.3); border-color:rgba(232,75,75,.5); text-decoration:line-through;"></span> Đã bán</div>
+                        <!-- Bảng Chú Thích -->
+                        <div class="legend">
+                            <div class="legend-item"><span class="legend-box"></span> Ghế thường</div>
+                            <div class="legend-item"><span class="legend-box" style="background:rgba(229,166,35,0.22); border-color:rgba(229,166,35,0.75); border-bottom-color:#e5a623;"></span> Ghế VIP</div>
+                            <div class="legend-item"><span class="legend-box" style="width:28px; background:rgba(236,72,153,0.26); border-color:rgba(244,114,182,0.75); border-bottom-color:#ec4899;"></span> Ghế đôi Sweetbox</div>
+                            <div class="legend-item"><span class="legend-box" style="background:#e5a623; border-color:#ffe08a; border-bottom-color:#9e6b0c;"></span> Bạn đang chọn</div>
+                            <div class="legend-item"><span class="legend-box" style="background:rgba(255,140,0,0.28); border-color:#ff9800; border-bottom-color:#ff9800;"></span> Đang giữ chỗ (⏳)</div>
+                            <div class="legend-item"><span class="legend-box" style="background:rgba(232,75,75,.2); border-color:rgba(232,75,75,.45); border-bottom-color:rgba(232,75,75,.5);"></span> Đã bán</div>
+                        </div>
+
+                        <div class="rule-tips">
+                            <span><i class="bi bi-info-circle text-warning"></i> Tối đa <strong>@maxSeatsPerOrder ghế</strong> mỗi lần đặt</span>
+                            <span><i class="bi bi-arrows-collapse-vertical text-warning"></i> Ghế cùng hàng đặt <strong>liền kề nhau</strong>, không để trống 1 ghế lẻ sát rìa/giữa</span>
+                            <span><i class="bi bi-heart-fill text-danger"></i> Bấm vào 1 ghế <strong>Sweetbox</strong> sẽ tự chọn cả cặp</span>
+                        </div>
                     </div>
                 }
             </div>
@@ -400,15 +760,19 @@
                 <div>
                     <div style="font-size:12px;color:var(--text-muted)">Tổng tiền ghế ngồi:</div>
                     <div class="tong-tien" id="tongTien">0 đ</div>
-                    <div style="font-size:13px;color:var(--text-sec);margin-top:4px" id="gheDangChon">Chưa chọn ghế</div>
+                    <div class="d-flex flex-wrap align-items-center gap-1 mt-1" id="gheDangChon">
+                        <span style="font-size:13px;color:var(--text-sec)">Chưa chọn ghế nào</span>
+                    </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <a href="@(lichChieu != null && !string.IsNullOrEmpty(lichChieu.MA_PHIM) ? "/Movies/ChiTietPhim/" + lichChieu.MA_PHIM.Trim() : "/Movies/DanhSachPhim")" class="btn-adm-ghost">Quay lại</a>
+                    <a href="@(lichChieu != null && !string.IsNullOrEmpty(lichChieu.MA_PHIM) ? "/Movies/ChiTietPhim/" + lichChieu.MA_PHIM.Trim() : "/Movies/DanhSachPhim")" class="btn-adm-ghost">
+                        <i class="bi bi-arrow-left"></i> Quay lại
+                    </a>
                     <button type="button" class="btn-adm-ghost text-warning border-warning" id="nutThemGio" disabled onclick="themVaoGioHang()">
-                        <i class="bi bi-cart-plus me-1"></i> Thêm vào Giỏ hàng
+                        <i class="bi bi-cart-plus"></i> Thêm vào Giỏ hàng
                     </button>
                     <button type="button" class="btn-adm-primary" id="nutThanhToan" disabled onclick="tiepTucChonBapNuoc()">
-                        <i class="bi bi-cup-straw me-1"></i> Tiếp tục: Chọn Bắp nước &amp; Combo <i class="bi bi-arrow-right ms-1"></i>
+                        <i class="bi bi-cup-straw"></i> Tiếp tục: Chọn Bắp nước &amp; Combo <i class="bi bi-arrow-right"></i>
                     </button>
                 </div>
             </div>
@@ -421,12 +785,14 @@
     <script>
         (function () {
             var maLichChieu = "@(lichChieu != null && !string.IsNullOrEmpty(lichChieu.MA_LICHCHIEU) ? lichChieu.MA_LICHCHIEU.Trim() : "")";
+            var MAX_SEATS = @maxSeatsPerOrder;
             var daChon = [];
             var nut = document.getElementById('nutThanhToan');
+            var nutGio = document.getElementById('nutThemGio');
             var alertDiv = document.getElementById('seatRuleAlert');
             var alertMsg = document.getElementById('seatRuleMsg');
+            var countBadge = document.getElementById('seatCountBadge');
 
-            // Khởi tạo các ghế đã giữ của chính khách (nếu F5 tải lại)
             @if (myHeldSeats != null && myHeldSeats.Any())
             {
                 foreach (var s in myHeldSeats)
@@ -440,116 +806,207 @@
             }
 
             function anCanhBao() {
+                if (!alertDiv) return;
                 alertDiv.classList.add('d-none');
                 alertMsg.textContent = '';
             }
 
             function hienCanhBao(msg) {
+                if (!alertDiv) return;
                 alertMsg.textContent = msg;
                 alertDiv.classList.remove('d-none');
+                alertDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+
+            function getBtnByCode(code) {
+                return document.getElementById('btn-seat-' + code);
             }
 
             function capNhat() {
                 var tong = 0;
-                var tenGheArr = [];
+                var chipsHtml = [];
 
                 document.querySelectorAll('.seat.chon').forEach(function (s) {
-                    tong += parseInt(s.getAttribute('data-gia'), 10);
-                    tenGheArr.push(s.getAttribute('data-soghe') || s.getAttribute('data-ma'));
+                    tong += parseInt(s.getAttribute('data-gia'), 10) || 0;
+                    var ten = s.getAttribute('data-soghe') || s.getAttribute('data-ma');
+                    var isDoi = s.getAttribute('data-doi') === '1';
+                    chipsHtml.push('<span class="seat-chip ' + (isDoi ? 'chip-doi' : '') + '">' + ten + '</span>');
                 });
 
                 document.getElementById('tongTien').textContent = dinhDang(tong);
-                document.getElementById('gheDangChon').textContent = daChon.length ? ('Ghế đã chọn: ' + tenGheArr.join(', ')) : 'Chưa chọn ghế';
-                nut.disabled = (daChon.length === 0);
-                var nutGio = document.getElementById('nutThemGio');
+                var gheContainer = document.getElementById('gheDangChon');
+                if (chipsHtml.length > 0) {
+                    gheContainer.innerHTML = '<span style="font-size:13px;color:var(--text-sec);margin-right:4px;">Ghế đã chọn:</span>' + chipsHtml.join('');
+                } else {
+                    gheContainer.innerHTML = '<span style="font-size:13px;color:var(--text-sec)">Chưa chọn ghế nào</span>';
+                }
+
+                if (countBadge) {
+                    countBadge.textContent = 'Đã chọn: ' + daChon.length + ' / ' + MAX_SEATS + ' ghế';
+                    if (daChon.length >= MAX_SEATS) {
+                        countBadge.classList.add('limit-reached');
+                    } else {
+                        countBadge.classList.remove('limit-reached');
+                    }
+                }
+
+                if (nut) nut.disabled = (daChon.length === 0);
                 if (nutGio) nutGio.disabled = (daChon.length === 0);
             }
 
-            window.themVaoGioHang = function () {
-                if (daChon.length === 0) return;
-                var form = document.createElement('form');
-                form.method = 'POST';
-                form.action = '/GioHang/ThemGheVaoGio';
-                var inLc = document.createElement('input'); inLc.type = 'hidden'; inLc.name = 'maLichChieu'; inLc.value = maLichChieu; form.appendChild(inLc);
-                var inGhe = document.createElement('input'); inGhe.type = 'hidden'; inGhe.name = 'danhSachGhe'; inGhe.value = daChon.join(','); form.appendChild(inGhe);
-                document.body.appendChild(form);
-                form.submit();
-            };
+            function toggleSeatGroup(codes) {
+                var allSelected = codes.every(function (c) { return daChon.indexOf(c) >= 0; });
 
-            // Click chọn ghế
+                if (allSelected) {
+                    codes.forEach(function (c) {
+                        var vt = daChon.indexOf(c);
+                        if (vt >= 0) daChon.splice(vt, 1);
+                        var b = getBtnByCode(c);
+                        if (b) b.classList.remove('chon');
+                    });
+                    anCanhBao();
+                } else {
+                    var toAdd = codes.filter(function (c) { return daChon.indexOf(c) < 0; });
+
+                    // Kiểm tra ghế cặp có bị bán/giữ không
+                    for (var i = 0; i < toAdd.length; i++) {
+                        var btn = getBtnByCode(toAdd[i]);
+                        if (!btn || btn.classList.contains('taken') || btn.classList.contains('held')) {
+                            hienCanhBao('Cặp ghế đôi Sweetbox này đã có ghế bị đặt hoặc đang có người giữ. Vui lòng chọn cặp khác.');
+                            return;
+                        }
+                    }
+
+                    // Kiểm tra giới hạn tối đa 8 ghế / lần đặt
+                    if (daChon.length + toAdd.length > MAX_SEATS) {
+                        hienCanhBao('Mỗi lần đặt chỉ được chọn tối đa ' + MAX_SEATS + ' ghế. Vui lòng bỏ bớt ghế trước khi chọn thêm.');
+                        return;
+                    }
+
+                    toAdd.forEach(function (c) {
+                        daChon.push(c);
+                        var b = getBtnByCode(c);
+                        if (b) b.classList.add('chon');
+                    });
+                    anCanhBao();
+                }
+
+                capNhat();
+            }
+
+            // Click chọn ghế (hỗ trợ tự động ghép cặp Sweetbox)
             document.querySelectorAll('.seat').forEach(function (s) {
                 s.addEventListener('click', function () {
                     if (s.classList.contains('taken') || s.classList.contains('held')) return;
-                    anCanhBao();
 
                     var ma = (s.getAttribute('data-ma') || '').toUpperCase();
-                    var vt = daChon.indexOf(ma);
-                    if (vt >= 0) {
-                        daChon.splice(vt, 1);
-                        s.classList.remove('chon');
+                    var isDoi = s.getAttribute('data-doi') === '1';
+                    var partner = (s.getAttribute('data-partner') || '').toUpperCase();
+
+                    if (isDoi && partner) {
+                        toggleSeatGroup([ma, partner]);
                     } else {
-                        daChon.push(ma);
-                        s.classList.add('chon');
+                        toggleSeatGroup([ma]);
                     }
-                    capNhat();
                 });
             });
 
             // Polling cập nhật trạng thái ghế theo chu kỳ 3.5 giây
             function pollSeatStatus() {
+                if (!maLichChieu) return;
                 fetch('/Booking/GetSeatStatus?maLichChieu=' + encodeURIComponent(maLichChieu) + '&_t=' + new Date().getTime(), {
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 })
                 .then(function (response) { return response.json(); })
                 .then(function (res) {
                     if (res && res.success) {
-                        var sold = res.soldSeats || [];
-                        var held = res.otherHeldSeats || [];
+                        var sold = (res.soldSeats || []).map(function (x) { return (x || '').trim().toUpperCase(); });
+                        var held = (res.otherHeldSeats || []).map(function (x) { return (x || '').trim().toUpperCase(); });
 
                         document.querySelectorAll('.seat').forEach(function (btn) {
                             var ma = (btn.getAttribute('data-ma') || '').toUpperCase();
 
-                            // Nếu ghế đã bán
                             if (sold.indexOf(ma) >= 0) {
                                 btn.classList.add('taken');
                                 btn.classList.remove('held', 'chon');
                                 btn.disabled = true;
                                 var idx = daChon.indexOf(ma);
                                 if (idx >= 0) daChon.splice(idx, 1);
-                            }
-                            // Nếu ghế đang bị người khác giữ
-                            else if (held.indexOf(ma) >= 0) {
+                            } else if (held.indexOf(ma) >= 0) {
                                 btn.classList.add('held');
                                 btn.classList.remove('chon');
                                 btn.disabled = true;
-                                var idx = daChon.indexOf(ma);
-                                if (idx >= 0) daChon.splice(idx, 1);
-                            }
-                            // Nếu ghế tự do
-                            else {
+                                var idx2 = daChon.indexOf(ma);
+                                if (idx2 >= 0) daChon.splice(idx2, 1);
+                            } else {
                                 btn.classList.remove('taken', 'held');
+                                btn.disabled = false;
                                 if (daChon.indexOf(ma) >= 0) {
                                     btn.classList.add('chon');
-                                    btn.disabled = false;
-                                } else {
-                                    btn.disabled = false;
                                 }
                             }
                         });
                         capNhat();
                     }
                 })
-                .catch(function (e) {
-                    // Bỏ qua lỗi polling mạng ngầm
-                });
+                .catch(function () { });
             }
 
             var pollInterval = setInterval(pollSeatStatus, 3500);
 
-            // Xử lý giữ ghế trước khi chuyển bước (Sử dụng fetch fail-safe chống treo spinner)
+            // Kiểm tra hợp lệ + giữ chỗ qua Server trước khi Thêm vào Giỏ hàng
+            window.themVaoGioHang = function () {
+                if (!daChon || daChon.length === 0) {
+                    hienCanhBao('Vui lòng chọn ít nhất một ghế ngồi.');
+                    return;
+                }
+                if (daChon.length > MAX_SEATS) {
+                    hienCanhBao('Mỗi lần đặt chỉ được chọn tối đa ' + MAX_SEATS + ' ghế.');
+                    return;
+                }
+
+                anCanhBao();
+                var formData = new URLSearchParams();
+                formData.append('maLichChieu', maLichChieu);
+                formData.append('selectedSeats', daChon.join(','));
+
+                fetch('/Booking/HoldSeats', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData.toString()
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.success) {
+                        if (typeof pollInterval !== 'undefined') clearInterval(pollInterval);
+                        var form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = '/GioHang/ThemGheVaoGio';
+                        var inLc = document.createElement('input'); inLc.type = 'hidden'; inLc.name = 'maLichChieu'; inLc.value = maLichChieu; form.appendChild(inLc);
+                        var inGhe = document.createElement('input'); inGhe.type = 'hidden'; inGhe.name = 'danhSachGhe'; inGhe.value = daChon.join(','); form.appendChild(inGhe);
+                        document.body.appendChild(form);
+                        form.submit();
+                    } else {
+                        hienCanhBao((res && res.message) ? res.message : 'Vị trí ghế chưa hợp lệ.');
+                        pollSeatStatus();
+                    }
+                })
+                .catch(function () {
+                    hienCanhBao('Lỗi kết nối máy chủ khi kiểm tra ghế. Vui lòng thử lại!');
+                });
+            };
+
+            // Xử lý giữ ghế trước khi chuyển sang Bước 2 (Bắp nước & Combo)
             window.tiepTucChonBapNuoc = function () {
                 if (!daChon || daChon.length === 0) {
                     hienCanhBao('Vui lòng chọn ít nhất một ghế ngồi.');
+                    return;
+                }
+                if (daChon.length > MAX_SEATS) {
+                    hienCanhBao('Mỗi lần đặt chỉ được chọn tối đa ' + MAX_SEATS + ' ghế.');
                     return;
                 }
 
@@ -559,7 +1016,7 @@
 
                 function resetNut() {
                     nut.disabled = false;
-                    nut.innerHTML = '<i class="bi bi-cup-straw me-1"></i> Tiếp tục: Chọn Bắp nước &amp; Combo <i class="bi bi-arrow-right ms-1"></i>';
+                    nut.innerHTML = '<i class="bi bi-cup-straw"></i> Tiếp tục: Chọn Bắp nước &amp; Combo <i class="bi bi-arrow-right"></i>';
                 }
 
                 var formData = new URLSearchParams();
@@ -597,7 +1054,6 @@
                 });
             };
 
-            // Chạy cập nhật lần đầu
             capNhat();
         })();
     </script>

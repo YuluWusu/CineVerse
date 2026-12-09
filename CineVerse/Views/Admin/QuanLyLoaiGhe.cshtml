@@ -43,7 +43,7 @@
                             <td><strong>@item.TEN_LOAIGHE</strong></td>
                             <td><strong class="text-accent">@String.Format("{0:0,0}", item.GIATVE)đ</strong></td>
                             <td>
-                                <a  href="/Admin/SualoaiGhe/@item.MA_LOAIGHE" class="btn-icon edit">
+                                <a href="/Admin/SuaLoaiGhe/@item.MA_LOAIGHE.Trim()" class="btn-icon edit">
                                     <i class="bi bi-pencil"></i>
                                 </a>
                                 <form action="@Url.Action("XoaLoaiGhe", new { id = item.MA_LOAIGHE })" method="post" style="display:inline;" onsubmit="return confirm('Xóa?')">

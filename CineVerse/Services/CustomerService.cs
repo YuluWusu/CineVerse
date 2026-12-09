@@ -74,10 +74,17 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             string trimmed = id.Trim();
             var kh = db.KHACHHANGs
                 .Include(k => k.TAIKHOAN)
+                .Include(k => k.TAIKHOAN.VAITROes)
+                .Include(k => k.DANHGIAs)
                 .FirstOrDefault(k => k.MA_KHACHHANG.Trim() == trimmed);
 
             if (kh != null)
             {
+                if (kh.DANHGIAs != null && kh.DANHGIAs.Any())
+                {
+                    db.DANHGIAs.RemoveRange(kh.DANHGIAs.ToList());
+                }
+
                 var tk = kh.TAIKHOAN;
                 db.KHACHHANGs.Remove(kh);
                 if (tk != null)
@@ -91,9 +98,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public bool CanDeleteCustomer(string id)
         {
-            if (string.IsNullOrEmpty(id)) return true;
+            if (string.IsNullOrWhiteSpace(id)) return false;
             string trimmed = id.Trim();
-            return !db.DONHANGs.Any(d => d.MA_KHACHHANG.Trim() == trimmed);
+            bool hasOrders = db.DONHANGs.Any(d => d.MA_KHACHHANG != null && d.MA_KHACHHANG.Trim() == trimmed);
+            bool isStaff = db.NHANVIENs.Any(n => n.MA_NHANVIEN.Trim() == trimmed);
+            bool isAdmin = db.TAIKHOANs.Any(t => t.MA_TAIKHOAN.Trim() == trimmed && t.VAITROes.Any(v => v.MA_VAITRO.Trim() == "ADMIN"));
+            return !hasOrders && !isStaff && !isAdmin;
         }
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Data.Entity;
 using DoAn_QuanLyVeXemPhimTrucTiep.Models;
 
 namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
@@ -27,13 +26,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public KHUYENMAI GetPromotionById(string id)
         {
-            return db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM == id);
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            string trimmed = id.Trim();
+            return db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == trimmed);
         }
 
         public void AddPromotion(KHUYENMAI km)
         {
-            km.MA_CODE = km.MA_CODE.ToUpper().Trim();
-            if (string.IsNullOrEmpty(km.TRANGTHAI))
+            km.TEN_KM = (km.TEN_KM ?? "").Trim();
+            km.MA_CODE = (km.MA_CODE ?? "").ToUpper().Trim();
+            if (string.IsNullOrWhiteSpace(km.TRANGTHAI))
                 km.TRANGTHAI = "HoatDong";
             km.SO_LUOT_DADUNG = 0;
 
@@ -43,25 +45,36 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public void UpdatePromotion(KHUYENMAI km)
         {
-            var existing = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM == km.MA_KM);
+            if (km == null || string.IsNullOrWhiteSpace(km.MA_KM)) return;
+            string trimmed = km.MA_KM.Trim();
+            var existing = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == trimmed);
             if (existing != null)
             {
-                existing.TEN_KM = km.TEN_KM;
-                existing.MA_CODE = km.MA_CODE.ToUpper().Trim();
+                existing.TEN_KM = (km.TEN_KM ?? "").Trim();
+                existing.MA_CODE = (km.MA_CODE ?? "").ToUpper().Trim();
                 existing.GIAMGIA_PHANTRAM = km.GIAMGIA_PHANTRAM;
                 existing.GIAMGIA_TOIDA = km.GIAMGIA_TOIDA;
                 existing.NGAYBATDAU = km.NGAYBATDAU;
                 existing.NGAYKETTHUC = km.NGAYKETTHUC;
                 existing.SO_LUOT_TOIDA = km.SO_LUOT_TOIDA;
                 existing.MOTA = km.MOTA;
-                existing.TRANGTHAI = km.TRANGTHAI;
+                existing.TRANGTHAI = string.IsNullOrWhiteSpace(km.TRANGTHAI) ? "HoatDong" : km.TRANGTHAI.Trim();
                 db.SaveChanges();
             }
         }
 
+        public bool CanDeletePromotion(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            string trimmed = id.Trim();
+            return !db.DONHANGs.Any(d => d.MA_KM != null && d.MA_KM.Trim() == trimmed);
+        }
+
         public void DeletePromotion(string id)
         {
-            var km = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM == id);
+            if (string.IsNullOrWhiteSpace(id)) return;
+            string trimmed = id.Trim();
+            var km = db.KHUYENMAIs.FirstOrDefault(k => k.MA_KM.Trim() == trimmed);
             if (km != null)
             {
                 db.KHUYENMAIs.Remove(km);
@@ -73,12 +86,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         {
             var allIds = db.KHUYENMAIs.Select(k => k.MA_KM).ToList();
             int maxId = 0;
-            foreach (var id in allIds)
+            foreach (var raw in allIds)
             {
-                if (!string.IsNullOrEmpty(id) && id.StartsWith("KM"))
+                string id = (raw ?? "").Trim();
+                if (id.StartsWith("KM", StringComparison.OrdinalIgnoreCase) && int.TryParse(id.Substring(2), out int cur) && cur > maxId)
                 {
-                    if (int.TryParse(id.Substring(2), out int cur) && cur > maxId)
-                        maxId = cur;
+                    maxId = cur;
                 }
             }
             return "KM" + (maxId + 1).ToString("D3");
@@ -86,22 +99,25 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public bool IsCodeExists(string code, string ignoreId = null)
         {
+            if (string.IsNullOrWhiteSpace(code)) return false;
             var upperCode = code.ToUpper().Trim();
-            var query = db.KHUYENMAIs.Where(k => k.MA_CODE == upperCode);
-            if (!string.IsNullOrEmpty(ignoreId))
+            var query = db.KHUYENMAIs.Where(k => k.MA_CODE != null && k.MA_CODE.Trim().ToUpper() == upperCode);
+            if (!string.IsNullOrWhiteSpace(ignoreId))
             {
-                query = query.Where(k => k.MA_KM != ignoreId);
+                string ign = ignoreId.Trim();
+                query = query.Where(k => k.MA_KM.Trim() != ign);
             }
             return query.Any();
         }
 
         public KHUYENMAI ValidatePromotionCode(string maCode)
         {
-            if (string.IsNullOrEmpty(maCode)) return null;
+            if (string.IsNullOrWhiteSpace(maCode)) return null;
 
             var upperCode = maCode.ToUpper().Trim();
             return db.KHUYENMAIs.FirstOrDefault(k =>
-                k.MA_CODE == upperCode &&
+                k.MA_CODE != null &&
+                k.MA_CODE.Trim().ToUpper() == upperCode &&
                 k.TRANGTHAI == "HoatDong" &&
                 k.NGAYBATDAU <= DateTime.Now &&
                 k.NGAYKETTHUC >= DateTime.Now);

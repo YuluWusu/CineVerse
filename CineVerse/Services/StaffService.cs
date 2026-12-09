@@ -692,17 +692,17 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 throw new LoiNghiepVuException("Vui lòng chọn ít nhất một vị trí ghế.");
             }
 
-            List<GHE> gheList = db.GHEs.Include(g => g.LOAIGHE).Where(g => dsMaGhe.Contains(g.MA_GHE)).ToList();
+            List<GHE> gheList = db.GHEs.Include(g => g.LOAIGHE).Where(g => dsMaGhe.Contains(g.MA_GHE.Trim())).ToList();
             string maPhong = lichChieu.MA_PHONG.Trim();
             if (gheList.Count != dsMaGhe.Count || gheList.Any(g => g.MA_PHONG.Trim() != maPhong))
             {
                 throw new LoiNghiepVuException("Có ghế được chọn không thuộc phòng chiếu của suất này.");
             }
 
-            // Kiểm tra ghế trùng
+            // Kiểm tra ghế trùng (kể cả nchar trailing space)
             string maLich = lichChieu.MA_LICHCHIEU.Trim();
             List<string> gheDaCoNguoi = db.VEs
-                .Where(v => v.MA_LICHCHIEU == maLich && dsMaGhe.Contains(v.MA_GHE) && v.TRANGTHAI != VeDaHuy)
+                .Where(v => v.MA_LICHCHIEU.Trim() == maLich && dsMaGhe.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI != VeDaHuy)
                 .Select(v => v.MA_GHE).ToList();
 
             if (gheDaCoNguoi.Count > 0)
@@ -918,9 +918,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             {
                 res.DanhSachBapNuoc.Add(new CheckInBapNuocItem
                 {
-                    TenSanPham = ct.BAPNUOC.TEN_SANPHAM ?? "Sản phẩm",
+                    TenSanPham = (ct.BAPNUOC != null && !string.IsNullOrEmpty(ct.BAPNUOC.TEN_SANPHAM)) ? ct.BAPNUOC.TEN_SANPHAM : "Sản phẩm",
                     SoLuong = ct.SOLUONG,
-                    PhanLoai = ct.BAPNUOC.PHANLOAI
+                    PhanLoai = ct.BAPNUOC != null ? ct.BAPNUOC.PHANLOAI : null
                 });
             }
 
@@ -952,7 +952,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
 
             // Kiểm tra Rạp
-            if (!string.IsNullOrEmpty(maRapNhanVien) && donHang.LICHCHIEU.PHONGCHIEU.MA_RAP.Trim() != maRapNhanVien.Trim())
+            if (!string.IsNullOrEmpty(maRapNhanVien) &&
+                donHang.LICHCHIEU != null &&
+                donHang.LICHCHIEU.PHONGCHIEU != null &&
+                !string.IsNullOrEmpty(donHang.LICHCHIEU.PHONGCHIEU.MA_RAP) &&
+                donHang.LICHCHIEU.PHONGCHIEU.MA_RAP.Trim() != maRapNhanVien.Trim())
             {
                 res.HopLe = false;
                 res.LoaiKetQua = "SAI_RAP";

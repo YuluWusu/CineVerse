@@ -27,7 +27,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public PHIM GetMovieById(string id)
         {
-            return db.PHIMs.FirstOrDefault(p => p.MA_PHIM == id);
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            string trimmed = id.Trim();
+            return db.PHIMs.FirstOrDefault(p => p.MA_PHIM.Trim() == trimmed);
         }
 
         public void AddMovie(PHIM phim)
@@ -38,7 +40,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public void UpdateMovie(PHIM phim)
         {
-            var p = db.PHIMs.FirstOrDefault(x => x.MA_PHIM == phim.MA_PHIM);
+            if (phim == null || string.IsNullOrWhiteSpace(phim.MA_PHIM)) return;
+            string trimmed = phim.MA_PHIM.Trim();
+            var p = db.PHIMs.FirstOrDefault(x => x.MA_PHIM.Trim() == trimmed);
             if (p != null)
             {
                 p.TEN_PHIM = phim.TEN_PHIM;
@@ -109,7 +113,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
             catch (Exception ex)
             {
-                error = "Lỗi khi xóa phim: " + (ex.InnerException.Message ?? ex.Message);
+                error = "Lỗi khi xóa phim: " + (ex.InnerException != null ? ex.InnerException.Message : ex.Message);
                 return false;
             }
         }
@@ -124,47 +128,55 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public string GenerateNextMovieId()
         {
-            string currentMax = db.PHIMs.Max(p => p.MA_PHIM);
-            int nextId = 1;
-            if (!string.IsNullOrEmpty(currentMax) && currentMax.StartsWith("P"))
+            var allIds = db.PHIMs.Select(p => p.MA_PHIM).ToList();
+            int maxId = 0;
+            foreach (var raw in allIds)
             {
-                if (int.TryParse(currentMax.Substring(1), out int currId))
+                string id = (raw ?? "").Trim();
+                if (id.StartsWith("P", StringComparison.OrdinalIgnoreCase) && int.TryParse(id.Substring(1), out int currId) && currId > maxId)
                 {
-                    nextId = currId + 1;
+                    maxId = currId;
                 }
             }
-            return "P" + nextId.ToString("D2");
+            return "P" + (maxId + 1).ToString("D4");
         }
 
         public List<THELOAI> GetAllGenres()
         {
-            return db.THELOAIs.ToList();
+            return db.THELOAIs.OrderBy(t => t.TEN_THELOAI).ToList();
         }
 
         public THELOAI GetGenreById(string id)
         {
-            return db.THELOAIs.Find(id);
+            if (string.IsNullOrWhiteSpace(id)) return null;
+            string trimmed = id.Trim();
+            return db.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == trimmed);
         }
 
         public void AddGenre(THELOAI genre)
         {
+            if (genre.TEN_THELOAI != null) genre.TEN_THELOAI = genre.TEN_THELOAI.Trim();
             db.THELOAIs.Add(genre);
             db.SaveChanges();
         }
 
         public void UpdateGenre(THELOAI genre)
         {
-            var tl = db.THELOAIs.Find(genre.MA_THELOAI);
+            if (genre == null || string.IsNullOrWhiteSpace(genre.MA_THELOAI)) return;
+            string trimmed = genre.MA_THELOAI.Trim();
+            var tl = db.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == trimmed);
             if (tl != null)
             {
-                tl.TEN_THELOAI = genre.TEN_THELOAI;
+                tl.TEN_THELOAI = (genre.TEN_THELOAI ?? "").Trim();
                 db.SaveChanges();
             }
         }
 
         public void DeleteGenre(string id)
         {
-            var theLoai = db.THELOAIs.Find(id);
+            if (string.IsNullOrWhiteSpace(id)) return;
+            string trimmed = id.Trim();
+            var theLoai = db.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == trimmed);
             if (theLoai != null)
             {
                 db.THELOAIs.Remove(theLoai);
@@ -174,23 +186,27 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public string GenerateNextGenreId()
         {
-            string maxMa = db.THELOAIs.Max(t => t.MA_THELOAI);
-            int nextId = 1;
-            if (!string.IsNullOrEmpty(maxMa) && maxMa.StartsWith("TL"))
+            var allIds = db.THELOAIs.Select(t => t.MA_THELOAI).ToList();
+            int maxId = 0;
+            foreach (var raw in allIds)
             {
-                if (int.TryParse(maxMa.Substring(2), out int curr))
-                    nextId = curr + 1;
+                string id = (raw ?? "").Trim();
+                if (id.StartsWith("TL", StringComparison.OrdinalIgnoreCase) && int.TryParse(id.Substring(2), out int curr) && curr > maxId)
+                {
+                    maxId = curr;
+                }
             }
-            return "TL" + nextId.ToString("D2");
+            return "TL" + (maxId + 1).ToString("D2");
         }
 
         public bool IsGenreNameExists(string name, string ignoreId = null)
         {
-            var lowerName = name.ToLower();
-            var query = db.THELOAIs.Where(t => t.TEN_THELOAI.ToLower() == lowerName);
-            if (!string.IsNullOrEmpty(ignoreId))
+            string lowerName = (name ?? "").Trim().ToLower();
+            var query = db.THELOAIs.Where(t => t.TEN_THELOAI != null && t.TEN_THELOAI.Trim().ToLower() == lowerName);
+            if (!string.IsNullOrWhiteSpace(ignoreId))
             {
-                query = query.Where(t => t.MA_THELOAI != ignoreId);
+                string ign = ignoreId.Trim();
+                query = query.Where(t => t.MA_THELOAI.Trim() != ign);
             }
             return query.Any();
         }
