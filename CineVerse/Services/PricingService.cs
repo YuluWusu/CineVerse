@@ -80,7 +80,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 return result;
             }
 
-            decimal phuTroiSuat = lichChieu.GIATVE_PHUTROI ?? 0m;
+            decimal phuTroiSuat = lichChieu?.GIATVE_PHUTROI ?? 0m;
             bool laCuoiTuan = lichChieu != null && IsWeekend(lichChieu.NGAYCHIEU);
             decimal phuThuCuoiTuan = (laCuoiTuan && WeekendSurchargePerSeat > 0) ? WeekendSurchargePerSeat : 0m;
 
@@ -101,7 +101,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 {
                     MaGhe = ghe.MA_GHE.Trim(),
                     SoGhe = ghe.SOGHE.Trim(),
-                    TenLoaiGhe = ghe.LOAIGHE.TEN_LOAIGHE.Trim() ?? "Thường",
+                    TenLoaiGhe = ghe.LOAIGHE?.TEN_LOAIGHE?.Trim() ?? "Thường",
                     GiaGoc = giaGoc,
                     PhuTroiSuat = phuTroiSuat,
                     PhuThuCuoiTuan = phuThuCuoiTuan,
@@ -121,7 +121,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 var bapNuocLookup = danhSachBapNuoc.ToDictionary(b => b.MA_SANPHAM.Trim(), b => b);
                 foreach (var item in bapNuocDict)
                 {
-                    string maSp = item.Key.Trim() ?? "";
+                    string maSp = item.Key?.Trim() ?? "";
                     int soLuong = item.Value;
                     if (soLuong > 0 && bapNuocLookup.TryGetValue(maSp, out BAPNUOC product))
                     {
@@ -184,7 +184,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 return result;
             }
 
-            decimal phuTroiSuat = lichChieu.GIATVE_PHUTROI ?? 0m;
+            decimal phuTroiSuat = lichChieu?.GIATVE_PHUTROI ?? 0m;
             bool laCuoiTuan = lichChieu != null && IsWeekend(lichChieu.NGAYCHIEU);
             decimal phuThuCuoiTuan = (laCuoiTuan && WeekendSurchargePerSeat > 0) ? WeekendSurchargePerSeat : 0m;
 
@@ -205,7 +205,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 {
                     MaGhe = ghe.MA_GHE.Trim(),
                     SoGhe = ghe.SOGHE.Trim(),
-                    TenLoaiGhe = ghe.LOAIGHE.TEN_LOAIGHE.Trim() ?? "Thường",
+                    TenLoaiGhe = ghe.LOAIGHE?.TEN_LOAIGHE?.Trim() ?? "Thường",
                     GiaGoc = giaGoc,
                     PhuTroiSuat = phuTroiSuat,
                     PhuThuCuoiTuan = phuThuCuoiTuan,
@@ -225,7 +225,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 var monAnLookup = danhSachMonAn.ToDictionary(m => m.MA_MON.Trim(), m => m.GIA);
                 foreach (var item in monAnDict)
                 {
-                    string maMon = item.Key.Trim() ?? "";
+                    string maMon = item.Key?.Trim() ?? "";
                     int soLuong = item.Value;
                     if (soLuong > 0 && monAnLookup.TryGetValue(maMon, out decimal giaMon))
                     {

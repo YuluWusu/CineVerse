@@ -175,7 +175,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             if (string.IsNullOrWhiteSpace(maLichChieu)) return;
             maLichChieu = maLichChieu.Trim().ToUpper();
-            currentHolderId = currentHolderId.Trim() ?? string.Empty;
+            currentHolderId = currentHolderId?.Trim() ?? string.Empty;
 
             CleanupExpired();
 

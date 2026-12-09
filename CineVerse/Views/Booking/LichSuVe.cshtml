@@ -249,7 +249,7 @@
                                     </div>
                                     <div class="detail-item">
                                         <i class="bi bi-person-video"></i>
-                                        <span>Ghế: <strong style="color:#fff">@ve.GHE.SOGHE</strong> (@(ve.GHE.LOAIGHE.TEN_LOAIGHE.Trim() ?? "Thường"))</span>
+                                        <span>Ghế: <strong style="color:#fff">@(ve.GHE != null ? ve.GHE.SOGHE : ve.MA_GHE)</strong> (@(ve.GHE != null && ve.GHE.LOAIGHE != null && !string.IsNullOrEmpty(ve.GHE.LOAIGHE.TEN_LOAIGHE) ? ve.GHE.LOAIGHE.TEN_LOAIGHE.Trim() : "Thường"))</span>
                                     </div>
                                     <div class="detail-item">
                                         <i class="bi bi-upc-scan"></i>

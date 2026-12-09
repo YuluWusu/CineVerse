@@ -30,7 +30,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (string.IsNullOrEmpty(maDonHang))
             {
-                return RedirectToAction("Index", "Home");
+                return RedirectToAction("TrangChu", "Home");
             }
 
             var donHang = _bookingService.GetOrderById(maDonHang.Trim());
@@ -51,7 +51,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             string vnp_HashSecret = ConfigurationManager.AppSettings["vnp_HashSecret"] ?? "AXYZVJRAUQVIAVHAZXZNJMYZGOPRAGQO";
             string vnp_Returnurl = ConfigurationManager.AppSettings["vnp_Returnurl"];
 
-            if (string.IsNullOrEmpty(vnp_Returnurl))
+            if (string.IsNullOrEmpty(vnp_Returnurl) || !vnp_Returnurl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 vnp_Returnurl = Url.Action("PaymentCallback", "Payment", null, Request.Url.Scheme);
             }
@@ -106,7 +106,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 if (checkSignature)
                 {
-                    string maDonHang = vnp_TxnRef.Trim();
+                    string maDonHang = (vnp_TxnRef ?? "").Trim();
                     var donHang = _bookingService.GetOrderById(maDonHang);
 
                     if (donHang != null)
@@ -119,15 +119,22 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                             // Giải phóng ghế khỏi SeatHoldService vì đã chuyển thành vé chính thức
                             SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
 
-                            // Gửi email vé điện tử nền bất đồng bộ
-                            bool emailSent = await new EmailService()
-                                 .SendTicketConfirmationAsync(donHang);
+                            // Gửi email vé điện tử bất đồng bộ (không để lỗi SMTP làm gián đoạn thanh toán)
+                            try
+                            {
+                                bool emailSent = await new EmailService()
+                                     .SendTicketConfirmationAsync(donHang);
 
-                            System.Diagnostics.Debug.WriteLine(
-                                emailSent
-                                    ? "[PAYMENT] Gửi email vé thành công."
-                                    : "[PAYMENT] Thanh toán thành công nhưng gửi email thất bại."
-                            );
+                                System.Diagnostics.Debug.WriteLine(
+                                    emailSent
+                                        ? "[PAYMENT] Gửi email vé thành công."
+                                        : "[PAYMENT] Thanh toán thành công nhưng gửi email thất bại."
+                                );
+                            }
+                            catch (Exception emailEx)
+                            {
+                                System.Diagnostics.Debug.WriteLine("[PAYMENT] Lỗi gửi email: " + emailEx.Message);
+                            }
 
                             TempData["ThongBao"] = "Thanh toán qua VNPay thành công! Mã giao dịch: " + vnp_TransactionNo;
                             return RedirectToAction("ETicket", new { maDonHang = donHang.MA_DONHANG.Trim() });
@@ -167,7 +174,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (string.IsNullOrEmpty(maDonHang))
             {
-                return RedirectToAction("Index", "Home");
+                return RedirectToAction("TrangChu", "Home");
             }
 
             var donHang = _bookingService.GetOrderById(maDonHang.Trim());
@@ -181,10 +188,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return RedirectToAction("ETicket", new { maDonHang = donHang.MA_DONHANG.Trim() });
             }
 
-            string bankId = ConfigurationManager.AppSettings["VietQR:BankId"] ?? "MB";
-            string accountNo = ConfigurationManager.AppSettings["VietQR:AccountNo"] ?? "0388888888";
-            string accountName = ConfigurationManager.AppSettings["VietQR:AccountName"] ?? "CONG TY CO PHAN RAP PHIM CINEVERSE";
-            string template = ConfigurationManager.AppSettings["VietQR:Template"] ?? "compact2";
+            string bankId = ConfigurationManager.AppSettings["VietQR_BankId"] ?? ConfigurationManager.AppSettings["VietQR:BankId"] ?? "MB";
+            string accountNo = ConfigurationManager.AppSettings["VietQR_AccountNo"] ?? ConfigurationManager.AppSettings["VietQR:AccountNo"] ?? "0388888888";
+            string accountName = ConfigurationManager.AppSettings["VietQR_AccountName"] ?? ConfigurationManager.AppSettings["VietQR:AccountName"] ?? "CONG TY CO PHAN RAP PHIM CINEVERSE";
+            string template = ConfigurationManager.AppSettings["VietQR_Template"] ?? ConfigurationManager.AppSettings["VietQR:Template"] ?? "compact2";
 
             long amount = (long)Math.Round(donHang.TONGTIEN);
             string transferContent = "CINEVERSE " + donHang.MA_DONHANG.Trim();
@@ -232,15 +239,22 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 // Giải phóng ghế khỏi SeatHoldService
                 SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
 
-                // Gửi email vé điện tử nền
-                bool emailSent = await new EmailService()
-                        .SendTicketConfirmationAsync(donHang);
+                // Gửi email vé điện tử (không để lỗi SMTP làm gián đoạn phản hồi JSON)
+                try
+                {
+                    bool emailSent = await new EmailService()
+                            .SendTicketConfirmationAsync(donHang);
 
-                System.Diagnostics.Debug.WriteLine(
-                    emailSent
-                        ? "[VIETQR] Gửi email vé thành công."
-                        : "[VIETQR] Gửi email vé thất bại."
-                );
+                    System.Diagnostics.Debug.WriteLine(
+                        emailSent
+                            ? "[VIETQR] Gửi email vé thành công."
+                            : "[VIETQR] Gửi email vé thất bại."
+                    );
+                }
+                catch (Exception emailEx)
+                {
+                    System.Diagnostics.Debug.WriteLine("[VIETQR] Lỗi gửi email: " + emailEx.Message);
+                }
 
                 return Json(new
                 {
@@ -275,7 +289,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             TempData["ThongBao"] = "Giao dịch đặt vé đã được hủy.";
-            return RedirectToAction("Index", "Home");
+            return RedirectToAction("TrangChu", "Home");
         }
 
         #endregion
@@ -290,7 +304,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             if (string.IsNullOrEmpty(maDonHang))
             {
-                return RedirectToAction("Index", "Home");
+                return RedirectToAction("TrangChu", "Home");
             }
 
             var donHang = _bookingService.GetOrderById(maDonHang.Trim());
@@ -321,13 +335,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return Json(new { success = false, message = "Mã Check-in không tồn tại trên hệ thống!" }, JsonRequestBehavior.AllowGet);
             }
 
-            bool daSoatVe = string.Equals(donHang.TRANGTHAISOATVE.Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase);
+            bool daSoatVe = !string.IsNullOrEmpty(donHang.TRANGTHAISOATVE) &&
+                            string.Equals(donHang.TRANGTHAISOATVE.Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase);
 
             var result = new
             {
                 success = true,
                 maDonHang = donHang.MA_DONHANG.Trim(),
-                maCheckIn = donHang.MACHECKIN.Trim(),
+                maCheckIn = donHang.MACHECKIN != null ? donHang.MACHECKIN.Trim() : "",
 
                 tenKhachHang = donHang.KHACHHANG?.TAIKHOAN?.HOTEN ?? "Khách vãng lai",
                 sdt = donHang.KHACHHANG?.TAIKHOAN?.SDT,
@@ -367,7 +382,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return Json(new { success = false, message = "Không tìm thấy thông tin đơn vé!" });
             }
 
-            if (string.Equals(donHang.TRANGTHAISOATVE.Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(donHang.TRANGTHAISOATVE) &&
+                string.Equals(donHang.TRANGTHAISOATVE.Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase))
             {
                 return Json(new
                 {
@@ -381,7 +397,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
             foreach (var ve in donHang.VEs)
             {
-                ve.TRANGTHAI = "Đã soát vé";
+                ve.TRANGTHAI = "Đã check-in";
             }
 
             _db.SaveChanges();

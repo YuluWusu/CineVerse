@@ -79,9 +79,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             if (string.IsNullOrWhiteSpace(emailTo))
             {
-
-                emailTo = donHang.KHACHHANG.TAIKHOAN.EMAIL ?? donHang.KHACHHANG.EMAIL;
-
+                emailTo = donHang.KHACHHANG?.TAIKHOAN?.EMAIL ?? donHang.KHACHHANG?.EMAIL;
             }
 
             if (string.IsNullOrWhiteSpace(emailTo) || !emailTo.Contains("@"))
@@ -91,7 +89,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
 
             string customerName = donHang.KHACHHANG?.HOTEN ?? donHang.KHACHHANG?.TAIKHOAN?.HOTEN ?? "Quý khách";
-            string movieTitle = donHang.LICHCHIEU.PHIM?.TEN_PHIM ?? "Phim chiếu rạp";
+            string movieTitle = donHang.LICHCHIEU?.PHIM?.TEN_PHIM ?? "Phim chiếu rạp";
 
             string cinemaName = donHang.LICHCHIEU?.PHONGCHIEU?.RAPCHIEU?.TEN_RAP ?? "CinéVerse Cinema";
             string roomName = donHang.LICHCHIEU?.PHONGCHIEU?.TEN_PHONG ?? "Phòng chiếu";
@@ -99,7 +97,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             string showTime = donHang.LICHCHIEU?.KHUNGGIO?.GIOBATDAU.ToString(@"hh\:mm") ?? "";
 
             var seatNames = donHang.VEs != null && donHang.VEs.Any()
-                ? string.Join(", ", donHang.VEs.Select(v => v.GHE.SOGHE.Trim() ?? v.MA_GHE.Trim()))
+                ? string.Join(", ", donHang.VEs.Select(v => v.GHE?.SOGHE?.Trim() ?? v.MA_GHE?.Trim() ?? ""))
                 : "Chưa xác định";
 
             string checkInCode = !string.IsNullOrEmpty(donHang.MACHECKIN) ? donHang.MACHECKIN.Trim() : donHang.MA_DONHANG.Trim();
@@ -112,7 +110,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 fnbHtml.Append("<strong style='color:#e5a623; font-size:13px;'>🍿 BẮP NƯỚC & COMBO ĐI KÈM:</strong><br/>");
                 foreach (var ct in donHang.CHITIET_BAPNUOC)
                 {
-                    string spName = ct.BAPNUOC.TEN_SANPHAM ?? ct.MA_SANPHAM.Trim();
+                    string spName = ct.BAPNUOC?.TEN_SANPHAM ?? ct.MA_SANPHAM?.Trim() ?? "Sản phẩm";
                     fnbHtml.Append($"<span style='color:#fff; font-size:13px;'>• {spName} <strong>x{ct.SOLUONG}</strong> ({ct.THANHTIEN:N0} đ)</span><br/>");
                 }
                 fnbHtml.Append("</div>");

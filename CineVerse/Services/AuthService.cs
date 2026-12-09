@@ -42,35 +42,37 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         }
 
         /// <summary>
-        /// Xác thực thông tin đăng nhập theo Số điện thoại và Mật khẩu.
+        /// Xác thực thông tin đăng nhập theo Email hoặc Số điện thoại và Mật khẩu.
         /// Tự động nâng cấp hash mật khẩu nếu tài khoản đang dùng mật khẩu plain-text cũ.
         /// </summary>
-        public AuthResult Authenticate(string email, string matKhau)
+        public AuthResult Authenticate(string emailOrPhone, string matKhau)
         {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(matKhau))
+            if (string.IsNullOrWhiteSpace(emailOrPhone) || string.IsNullOrWhiteSpace(matKhau))
             {
                 return new AuthResult
                 {
                     Success = false,
-                    ErrorMessage = "Vui lòng nhập đầy đủ email và mật khẩu."
+                    ErrorMessage = "Vui lòng nhập đầy đủ email/số điện thoại và mật khẩu."
                 };
             }
 
-            string emailTrim = email.Trim().ToLower();
+            string inputTrim = emailOrPhone.Trim();
+            string inputLower = inputTrim.ToLower();
 
             var tk = _db.TAIKHOANs
                 .Include(t => t.KHACHHANG)
                 .Include(t => t.NHANVIEN)
                 .Include(t => t.VAITROes)
-                .FirstOrDefault(t => t.EMAIL != null &&
-                                     t.EMAIL.Trim().ToLower() == emailTrim);
+                .FirstOrDefault(t =>
+                    (t.EMAIL != null && t.EMAIL.Trim().ToLower() == inputLower) ||
+                    (t.SDT != null && t.SDT.Trim() == inputTrim));
 
             if (tk == null)
             {
                 return new AuthResult
                 {
                     Success = false,
-                    ErrorMessage = "Email hoặc mật khẩu không chính xác."
+                    ErrorMessage = "Email/Số điện thoại hoặc mật khẩu không chính xác."
                 };
             }
 
@@ -95,7 +97,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 return new AuthResult
                 {
                     Success = false,
-                    ErrorMessage = "Email hoặc mật khẩu không chính xác."
+                    ErrorMessage = "Email/Số điện thoại hoặc mật khẩu không chính xác."
                 };
             }
 
@@ -140,7 +142,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
                     CCCD = null,
                     DIEMTICHLUY = 0,
-                    HANGTHANHVIEN = "Dong",
+                    HANGTHANHVIEN = "Member",
 
                     TAIKHOAN = tk
                 };
@@ -224,7 +226,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 CCCD = !string.IsNullOrWhiteSpace(cccd) ? cccd.Trim() : null,
 
                 DIEMTICHLUY = 0,
-                HANGTHANHVIEN = "Dong",
+                HANGTHANHVIEN = "Member",
 
                 TAIKHOAN = tk
             };

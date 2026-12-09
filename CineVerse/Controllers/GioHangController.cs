@@ -501,7 +501,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 TIENMONAN = tienMonAn,
                 TIENGIAM = tongGiam,
                 TONGTIEN = tongThanhToan,
-                TRANGTHAI = "ChoThanhToan",
+                TRANGTHAI = (form.PhuongThucThanhToan == "TaiQuay") ? "ChoThanhToan" : "DaThanhToan",
                 PHUONGTHUCTHANHTOAN = form.PhuongThucThanhToan ?? "VietQR",
                 TRANGTHAITHANHTOAN = (form.PhuongThucThanhToan == "TaiQuay") ? "ChuaThanhToan" : "DaThanhToan",
                 MACHECKIN = maCheckIn,

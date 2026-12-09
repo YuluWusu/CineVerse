@@ -22,24 +22,34 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public List<GHE> GetSeatsByRoom(string maPhong)
         {
-            return db.GHEs.Include(g => g.LOAIGHE).Where(g => g.MA_PHONG == maPhong).ToList();
+            string trimmed = (maPhong ?? "").Trim();
+            return db.GHEs.Include(g => g.LOAIGHE).Where(g => g.MA_PHONG.Trim() == trimmed).ToList();
         }
 
         public List<string> GetBookedSeatIds(string maLichChieu)
         {
-            // Only get seats that are "Đã đặt" / "DaThanhToan" or any valid status
-            // Depending on current DB logic, it just checks existence in VE table
-            return db.VEs.Where(v => v.MA_LICHCHIEU == maLichChieu).Select(v => v.MA_GHE).ToList();
+            string trimmed = (maLichChieu ?? "").Trim();
+            return db.VEs
+                .Where(v => v.MA_LICHCHIEU.Trim() == trimmed && v.TRANGTHAI != "Đã hủy")
+                .Select(v => v.MA_GHE)
+                .ToList()
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Select(id => id.Trim().ToUpper())
+                .Distinct()
+                .ToList();
         }
 
         public List<GHE> GetSeatsByIds(List<string> seatIds)
         {
-            return db.GHEs.Include(g => g.LOAIGHE).Where(g => seatIds.Contains(g.MA_GHE)).ToList();
+            if (seatIds == null || !seatIds.Any()) return new List<GHE>();
+            var trimmedIds = seatIds.Where(s => !string.IsNullOrEmpty(s)).Select(s => s.Trim()).ToList();
+            return db.GHEs.Include(g => g.LOAIGHE).Where(g => trimmedIds.Contains(g.MA_GHE.Trim())).ToList();
         }
 
         public GHE GetSeatById(string maGhe)
         {
-            return db.GHEs.Include(g => g.LOAIGHE).FirstOrDefault(g => g.MA_GHE == maGhe);
+            string trimmed = (maGhe ?? "").Trim();
+            return db.GHEs.Include(g => g.LOAIGHE).FirstOrDefault(g => g.MA_GHE.Trim() == trimmed);
         }
     }
 }

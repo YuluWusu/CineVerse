@@ -22,7 +22,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public KHACHHANG GetOrCreateCustomer(string hoTen, string soDienThoai, string email)
         {
-            string sdt = soDienThoai.Trim() ?? "";
+            string sdt = soDienThoai != null ? soDienThoai.Trim() : "";
             var khachHang = db.KHACHHANGs
                 .Include(k => k.TAIKHOAN)
                 .Include(k => k.TAIKHOAN.VAITROes)
@@ -161,7 +161,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public List<VE> GetBookingHistory(string maKhach)
         {
-            string trimmed = maKhach.Trim() ?? "";
+            string trimmed = maKhach != null ? maKhach.Trim() : "";
             return db.VEs
                 .Include(v => v.DONHANG)
                 .Include(v => v.DONHANG.CHITIET_BAPNUOC)
@@ -246,7 +246,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     // 1. Kiểm tra tức thì trong Transaction xem có ghế nào đã có vé bán chưa
                     var seatIds = gheList.Select(g => g.MA_GHE.Trim()).ToList();
                     var bookedSeats = db.VEs
-                        .Where(v => v.MA_LICHCHIEU.Trim() == maLichChieu && seatIds.Contains(v.MA_GHE.Trim()))
+                        .Where(v => v.MA_LICHCHIEU.Trim() == maLichChieu && seatIds.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI != "Đã hủy")
                         .Select(v => v.GHE != null ? v.GHE.SOGHE.Trim() : v.MA_GHE.Trim())
                         .ToList();
 
@@ -297,7 +297,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
                         foreach (var pair in fnbItems)
                         {
-                            string maSp = pair.Key.Trim() ?? "";
+                            string maSp = pair.Key != null ? pair.Key.Trim() : "";
                             int soLuong = pair.Value;
                             if (soLuong <= 0) continue;
 
@@ -363,7 +363,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                         PHUONGTHUCTHANHTOAN = phuongThucThanhToan,
                         TRANGTHAITHANHTOAN = trangThaiThanhToan,
                         MACHECKIN = checkInCode,
-                        TRANGTHAISOATVE = "ChuaSoat"
+                        TRANGTHAISOATVE = "ChuaSoatVe"
                     };
                     db.DONHANGs.Add(donHang);
 
@@ -403,7 +403,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                             MA_LICHCHIEU = maLichChieu,
                             MA_GHE = ghe.MA_GHE.Trim(),
                             DONGIA = giaGhe,
-                            TRANGTHAI = isOnlinePayment ? "Đã đặt" : "Đã thanh toán"
+                            TRANGTHAI = "Đã đặt"
                         };
                         db.VEs.Add(veMoi);
                     }
@@ -442,7 +442,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 catch (System.Data.Entity.Infrastructure.DbUpdateException ex)
                 {
                     transaction.Rollback();
-                    var inner = ex.InnerException.InnerException ?? ex.InnerException ?? ex;
+                    var inner = ex.InnerException != null ? (ex.InnerException.InnerException ?? ex.InnerException) : ex;
                     throw new Exception("Lỗi lưu cơ sở dữ liệu: " + inner.Message, ex);
                 }
                 catch (Exception)

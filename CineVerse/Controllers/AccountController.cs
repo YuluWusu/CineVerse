@@ -83,7 +83,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             if (string.IsNullOrWhiteSpace(EMAIL) ||
                 string.IsNullOrWhiteSpace(MATKHAU))
             {
-                ViewBag.Error = "Vui lòng nhập email và mật khẩu.";
+                ViewBag.Error = "Vui lòng nhập email/số điện thoại và mật khẩu.";
                 ViewBag.ReturnUrl = returnUrl;
                 return View();
             }
@@ -199,7 +199,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             var sessionKh = Session["KhachHang"] as KHACHHANG;
-            string maTaiKhoan = sessionKh.MA_KHACHHANG.Trim() ?? Session["MaTaiKhoan"] as string;
+            string maTaiKhoan = (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
+                ? sessionKh.MA_KHACHHANG.Trim()
+                : (Session["MaTaiKhoan"] as string);
 
             bool success = authService.ChangePassword(maTaiKhoan, matKhauCu, matKhauMoi, out string err);
             if (success)

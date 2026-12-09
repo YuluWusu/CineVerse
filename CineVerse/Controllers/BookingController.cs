@@ -333,7 +333,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
             foreach (var item in fnbDict)
             {
-                string code = item.Key.Trim() ?? "";
+                string code = item.Key != null ? item.Key.Trim() : "";
                 if (item.Value > 0 && fnbLookup.TryGetValue(code, out BAPNUOC product))
                 {
                     decimal subTotal = product.GIABAN * item.Value;
