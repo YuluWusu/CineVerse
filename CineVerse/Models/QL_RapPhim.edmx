@@ -270,7 +270,7 @@
             </Dependent>
           </ReferentialConstraint>
         </Association>
-        <Association Name="FK__DONHANG__MA_LICH__74AE54BC">
+        <Association Name="FK__DONHANG__MA_LICH__05D8E0BE">
           <End Role="LICHCHIEU" Type="Self.LICHCHIEU" Multiplicity="1" />
           <End Role="DONHANG" Type="Self.DONHANG" Multiplicity="*" />
           <ReferentialConstraint>
