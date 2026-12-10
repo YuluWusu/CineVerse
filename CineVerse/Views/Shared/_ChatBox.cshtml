@@ -1,0 +1,33 @@
+@using (Html.BeginForm("Ask", "Chat", FormMethod.Post, new { id = "cv-chat-form" }))
+{
+    @Html.AntiForgeryToken()
+    <button type="button" id="cv-chat-bubble" class="cv-chat-bubble" aria-label="Mở trợ lý CineVerse">
+        <i class="bi bi-chat-dots-fill"></i>
+    </button>
+
+    <section id="cv-chat-window" class="cv-chat-window" aria-label="Trợ lý CineVerse" hidden>
+        <header class="cv-chat-header">
+            <div>
+                <strong>CineVerse Assistant</strong>
+                <small>Hỏi về phim và lịch chiếu</small>
+            </div>
+            <button type="button" id="cv-chat-close" class="cv-chat-close" aria-label="Đóng">&times;</button>
+        </header>
+
+        <div id="cv-chat-messages" class="cv-chat-messages">
+            <div class="cv-chat-message cv-chat-message-bot">
+                Xin chào! Bạn muốn hỏi thông tin phim hoặc lịch chiếu nào?
+            </div>
+        </div>
+
+        <div class="cv-chat-input-row">
+            <input id="cv-chat-input" type="text" maxlength="1000" autocomplete="off" placeholder="Nhập câu hỏi..." />
+            <button id="cv-chat-send" type="submit" aria-label="Gửi câu hỏi">
+                <i class="bi bi-send-fill"></i>
+            </button>
+        </div>
+    </section>
+}
+
+<link rel="stylesheet" href="~/Content/chatbox.css" />
+<script src="~/Scripts/chatbox.js"></script>
