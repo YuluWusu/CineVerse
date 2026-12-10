@@ -224,17 +224,17 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             thongKe.VeChoCheckIn = veHomNay.Count(v => v.TRANGTHAI == VeDaThanhToan);
             thongKe.VeDaCheckIn = veHomNay.Count(v => v.TRANGTHAI == VeDaCheckIn);
 
-            var donQuay = db.DONHANGs.Where(d => d.MA_NHANVIEN != null
-                                                 && d.NGAYDAT >= homNay && d.NGAYDAT < ngayMai
-                                                 && d.TRANGTHAI == "DaThanhToan");
-            if (!string.IsNullOrEmpty(maNhanVien))
+            // Doanh thu & đơn hàng đã thanh toán hôm nay (gồm cả đặt vé Online Web + bán tại quầy POS)
+            var donHomNay = db.DONHANGs.Where(d => d.NGAYDAT >= homNay && d.NGAYDAT < ngayMai
+                                                 && (d.TRANGTHAI == "DaThanhToan" || d.TRANGTHAITHANHTOAN == "DaThanhToan"));
+            if (!string.IsNullOrEmpty(maRap))
             {
-                string ma = maNhanVien.Trim();
-                donQuay = donQuay.Where(d => d.MA_NHANVIEN.Trim() == ma);
+                string rap = maRap.Trim();
+                donHomNay = donHomNay.Where(d => d.LICHCHIEU != null && d.LICHCHIEU.PHONGCHIEU != null && d.LICHCHIEU.PHONGCHIEU.MA_RAP.Trim() == rap);
             }
 
-            thongKe.DonDaBan = donQuay.Count();
-            thongKe.DoanhThuQuay = donQuay.Select(d => (decimal?)d.TONGTIEN).Sum() ?? 0;
+            thongKe.DonDaBan = donHomNay.Count();
+            thongKe.DoanhThuQuay = donHomNay.Select(d => (decimal?)d.TONGTIEN).Sum() ?? 0;
             return thongKe;
         }
 
@@ -591,20 +591,33 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 .Where(g => g.MA_PHONG == maPhong)
                 .ToList();
 
-            var gheDaDat = GetBookedSeatIds(maLichChieu);
-            decimal phuTroi = lichChieu.GIATVE_PHUTROI ?? 0m;
+            var gheDaDat = GetBookedSeatIds(maLichChieu)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Select(x => x.Trim().ToUpper())
+                .ToList();
+            SeatHoldService.Instance.GetSeatHoldStatus(maLichChieu, "POS_VIEW", out var heldOnline, out _, out _);
+            var heldSet = new HashSet<string>(heldOnline ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
 
-            var resultSeats = danhSachGhe.Select(g => new PosSeatItem
-            {
-                MaGhe = g.MA_GHE.Trim(),
-                SoGhe = g.SOGHE.Trim(),
-                HangGhe = !string.IsNullOrEmpty(g.SOGHE) ? g.SOGHE.Substring(0, 1) : ("H" + g.SO_HANG),
-                CotGhe = g.SO_COT,
-                MaLoaiGhe = g.MA_LOAIGHE.Trim(),
-                TenLoaiGhe = g.LOAIGHE.TEN_LOAIGHE ?? "Thường",
-                GiaGhe = (g.LOAIGHE.GIATVE) + phuTroi,
-                DaDat = gheDaDat.Contains(g.MA_GHE.Trim())
-            }).OrderBy(s => s.HangGhe).ThenBy(s => s.CotGhe).ToList();
+            decimal phuTroi = lichChieu.GIATVE_PHUTROI ?? 0m;
+            int maxCols = danhSachGhe.Any() ? danhSachGhe.Max(g => g.SO_COT) : 0;
+            var aisleAfterCols = SeatHoldService.GetAisleAfterColumns(maxCols).OrderBy(x => x).ToList();
+
+            var resultSeats = danhSachGhe
+                .OrderBy(g => g.SO_HANG)
+                .ThenBy(g => g.SO_COT)
+                .Select(g => new
+                {
+                    MaGhe = g.MA_GHE.Trim().ToUpper(),
+                    SoGhe = g.SOGHE.Trim(),
+                    SoHang = g.SO_HANG,
+                    HangGhe = !string.IsNullOrEmpty(g.SOGHE) && char.IsLetter(g.SOGHE.Trim()[0]) ? g.SOGHE.Trim().Substring(0, 1).ToUpper() : ((char)('A' + Math.Max(0, g.SO_HANG - 1))).ToString(),
+                    CotGhe = g.SO_COT,
+                    MaLoaiGhe = g.MA_LOAIGHE != null ? g.MA_LOAIGHE.Trim().ToUpper() : "LG01",
+                    TenLoaiGhe = (g.LOAIGHE != null && !string.IsNullOrEmpty(g.LOAIGHE.TEN_LOAIGHE)) ? g.LOAIGHE.TEN_LOAIGHE.Trim() : "Thường",
+                    GiaGhe = (g.LOAIGHE != null ? g.LOAIGHE.GIATVE : 0m) + phuTroi,
+                    DaDat = gheDaDat.Contains(g.MA_GHE.Trim().ToUpper()),
+                    DangGiuOnline = heldSet.Contains(g.MA_GHE.Trim().ToUpper())
+                }).ToList();
 
             return new
             {
@@ -616,33 +629,48 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 gioChieu = GioChieu(lichChieu),
                 dinhDang = "2D Phụ đề",
                 phuTroi = phuTroi,
-                soGheTrong = resultSeats.Count(s => !s.DaDat),
+                soGheTrong = resultSeats.Count(s => !s.DaDat && !s.DangGiuOnline),
                 tongSoGhe = resultSeats.Count,
+                aisleAfterCols = aisleAfterCols,
+                maxSeats = SeatHoldService.MAX_SEATS_PER_BOOKING,
                 danhSachGhe = resultSeats
             };
         }
 
         public object FindCustomerByPhone(string phone)
         {
-            if (string.IsNullOrWhiteSpace(phone)) return null;
+            if (string.IsNullOrWhiteSpace(phone)) return new { found = false, message = "Vui lòng nhập số điện thoại cần tìm." };
             string sdt = phone.Trim();
 
             var kh = db.KHACHHANGs
                 .Include(k => k.TAIKHOAN)
-                .FirstOrDefault(k => k.TAIKHOAN != null && k.TAIKHOAN.SDT.Trim() == sdt);
+                .FirstOrDefault(k => k.TAIKHOAN != null && k.TAIKHOAN.SDT != null && k.TAIKHOAN.SDT.Trim() == sdt);
+
+            if (kh == null)
+            {
+                // Hỗ trợ tìm gần đúng theo SĐT (khi nhân viên nhập 4-9 số cuối)
+                kh = db.KHACHHANGs
+                    .Include(k => k.TAIKHOAN)
+                    .FirstOrDefault(k => k.TAIKHOAN != null && k.TAIKHOAN.SDT != null && k.TAIKHOAN.SDT.Contains(sdt));
+            }
 
             if (kh != null)
             {
-                int soDonDaDat = db.DONHANGs.Count(d => d.MA_KHACHHANG == kh.MA_KHACHHANG);
-                decimal tongChiTieu = db.DONHANGs.Where(d => d.MA_KHACHHANG == kh.MA_KHACHHANG && d.TRANGTHAI == "DaThanhToan").Select(d => (decimal?)d.TONGTIEN).Sum() ?? 0m;
+                string khId = kh.MA_KHACHHANG.Trim();
+                int soDonDaDat = db.DONHANGs.Count(d => d.MA_KHACHHANG != null && d.MA_KHACHHANG.Trim() == khId);
+                decimal tongChiTieu = db.DONHANGs
+                    .Where(d => d.MA_KHACHHANG != null && d.MA_KHACHHANG.Trim() == khId && (d.TRANGTHAI == "DaThanhToan" || d.TRANGTHAITHANHTOAN == "DaThanhToan"))
+                    .Select(d => (decimal?)d.TONGTIEN).Sum() ?? 0m;
 
                 return new
                 {
                     found = true,
-                    maKhachHang = kh.MA_KHACHHANG.Trim(),
+                    maKhachHang = khId,
                     hoTen = kh.TAIKHOAN.HOTEN,
-                    sdt = kh.TAIKHOAN.SDT,
+                    sdt = kh.TAIKHOAN.SDT != null ? kh.TAIKHOAN.SDT.Trim() : sdt,
                     email = kh.TAIKHOAN.EMAIL,
+                    hangThanhVien = string.IsNullOrWhiteSpace(kh.HANGTHANHVIEN) ? "Member" : kh.HANGTHANHVIEN.Trim(),
+                    diemTichLuy = kh.DIEMTICHLUY,
                     soDonDaDat = soDonDaDat,
                     tongChiTieu = tongChiTieu.ToString("#,##0") + " đ"
                 };

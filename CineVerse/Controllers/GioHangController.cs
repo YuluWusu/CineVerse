@@ -14,15 +14,55 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
         #region HELPER SESSION GIỎ HÀNG
 
+        private string GetCurrentUserId()
+        {
+            var maTk = Session["MaTaiKhoan"] as string;
+            if (!string.IsNullOrWhiteSpace(maTk)) return maTk.Trim();
+            var kh = Session["KhachHang"] as KHACHHANG;
+            if (kh != null && !string.IsNullOrWhiteSpace(kh.MA_KHACHHANG)) return kh.MA_KHACHHANG.Trim();
+            return null;
+        }
+
+        private void PersistCart(List<GioHangItem> gioHang)
+        {
+            string userId = GetCurrentUserId();
+            if (!string.IsNullOrEmpty(userId))
+            {
+                CartPersistenceService.SaveCart(userId, gioHang);
+            }
+        }
+
         /// <summary>
-        /// Lấy danh sách sản phẩm trong giỏ hàng từ Session. Nếu chưa có thì khởi tạo mới.
+        /// Lấy danh sách sản phẩm trong giỏ hàng từ Session (tự động khôi phục từ bộ nhớ bền vững theo tài khoản nếu đã đăng nhập).
         /// </summary>
         public List<GioHangItem> GetGioHang()
         {
             var gioHang = Session["GioHang"] as List<GioHangItem>;
             if (gioHang == null)
             {
-                gioHang = new List<GioHangItem>();
+                string userId = GetCurrentUserId();
+                gioHang = !string.IsNullOrEmpty(userId)
+                    ? CartPersistenceService.LoadCart(userId)
+                    : new List<GioHangItem>();
+
+                // Tự động loại bỏ vé của những ghế đã có người khác mua trong lúc khách đăng xuất
+                if (gioHang.Any(i => i.LoaiItem == "VE"))
+                {
+                    bool removedAny = false;
+                    foreach (var veItem in gioHang.Where(i => i.LoaiItem == "VE").ToList())
+                    {
+                        string lcCheck = (veItem.MaLichChieu ?? "").Trim();
+                        string gheCheck = (veItem.MaGhe ?? "").Trim();
+                        bool daBan = db.VEs.Any(v => v.MA_LICHCHIEU.Trim() == lcCheck && v.MA_GHE.Trim() == gheCheck && v.TRANGTHAI != "Đã hủy");
+                        if (daBan)
+                        {
+                            gioHang.Remove(veItem);
+                            removedAny = true;
+                        }
+                    }
+                    if (removedAny) PersistCart(gioHang);
+                }
+
                 Session["GioHang"] = gioHang;
             }
             return gioHang;
@@ -196,6 +236,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 });
             }
 
+            PersistCart(gioHang);
             string msg = $"Đã thêm {soLuong}x {sp.TEN_SANPHAM} ({tuyChon}) vào giỏ hàng!";
             TempData["ToastMessage"] = msg;
             TempData["ToastType"] = "success";
@@ -324,6 +365,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 }
             }
 
+            PersistCart(gioHang);
             TempData["ToastMessage"] = $"Đã thêm thành công {countAdded} vé ghế vào giỏ hàng!";
             TempData["ToastType"] = "success";
 
@@ -361,6 +403,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                         TempData["ToastMessage"] = $"Đã cập nhật số lượng cho {item.TenSanPham}: {soLuong}.";
                     }
                 }
+                PersistCart(gioHang);
                 TempData["ToastType"] = "success";
             }
             return RedirectToAction("Index");
@@ -377,6 +420,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             if (item != null)
             {
                 gioHang.Remove(item);
+                PersistCart(gioHang);
                 TempData["ToastMessage"] = $"Đã xóa {item.TenSanPham} khỏi giỏ hàng.";
                 TempData["ToastType"] = "info";
             }
@@ -391,6 +435,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         {
             Session.Remove("GioHang");
             Session.Remove("MaKhuyenMaiGioHang");
+            PersistCart(new List<GioHangItem>());
             TempData["ToastMessage"] = "Đã xóa toàn bộ giỏ hàng.";
             TempData["ToastType"] = "info";
             return RedirectToAction("Index");
@@ -690,9 +735,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 LoyaltyService.Instance.CongDiemVaXetHang(maKh, donHang.TONGTIEN, db);
             }
 
-            // 8. Dọn dẹp giỏ hàng
+            // 8. Dọn dẹp giỏ hàng (cả Session lẫn lưu trữ bền vững)
             Session.Remove("GioHang");
             Session.Remove("MaKhuyenMaiGioHang");
+            PersistCart(new List<GioHangItem>());
 
             TempData["ToastMessage"] = "Đặt hàng thành công! Mã đơn của bạn là: " + maDonHang;
             TempData["ToastType"] = "success";

@@ -73,91 +73,222 @@
         letter-spacing: 1px;
     }
 
-    /* Screen and Seats Map */
+    /* Realistic Cinema Auditorium Seat Map (Synced 1:1 with Customer Booking) */
     .seat-map-wrapper {
-        background: var(--bg-card);
+        background: radial-gradient(ellipse 90% 55% at 50% 0%, rgba(255, 255, 255, 0.035) 0%, var(--bg-card) 100%);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border-radius: 14px;
         padding: 20px;
         margin-bottom: 20px;
         text-align: center;
     }
+    .screen-wrapper {
+        position: relative;
+        max-width: 540px;
+        margin: 0 auto 22px;
+        text-align: center;
+    }
     .cinema-screen {
-        width: 75%;
-        height: 6px;
-        background: linear-gradient(90deg, transparent, #e8b84b, transparent);
-        border-radius: 50%;
-        margin: 0 auto 16px;
-        box-shadow: 0 4px 15px rgba(232,184,75,0.5);
+        height: 24px;
+        border-top: 4px solid #f0c050;
+        border-radius: 50% / 100% 100% 0 0;
+        box-shadow: 0 -8px 24px rgba(232, 184, 75, 0.45), inset 0 12px 20px -10px rgba(232, 184, 75, 0.28);
+    }
+    .screen-glow {
+        height: 22px;
+        margin: -14px auto 0;
+        width: 88%;
+        background: linear-gradient(180deg, rgba(232, 184, 75, 0.16) 0%, rgba(232, 184, 75, 0) 100%);
+        clip-path: polygon(4% 0%, 96% 0%, 100% 100%, 0% 100%);
+        pointer-events: none;
     }
     .screen-label {
         font-size: 11px;
         text-transform: uppercase;
-        letter-spacing: 2px;
-        color: var(--text-muted);
-        margin-bottom: 20px;
+        letter-spacing: 4px;
+        color: rgba(240, 192, 80, 0.9);
+        font-weight: 700;
+        margin-top: 2px;
+    }
+    .hall-markers {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        max-width: 720px;
+        margin: 0 auto 12px;
+        padding: 0 8px;
+        font-size: 11px;
+        color: #a4adc0;
+    }
+    .exit-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(75, 232, 124, 0.1);
+        border: 1px solid rgba(75, 232, 124, 0.3);
+        color: #6ee7a0;
+        font-weight: 600;
     }
 
     .seat-matrix {
-        display: inline-block;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
         max-width: 100%;
         overflow-x: auto;
-        padding: 10px 0;
+        padding: 8px 4px;
     }
+    .zone-divider {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        max-width: 680px;
+        margin: 10px auto 7px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: #a4adc0;
+    }
+    .zone-divider::before,
+    .zone-divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+    }
+    .zone-divider.vip-zone { color: #e5a623; }
+    .zone-divider.vip-zone::before, .zone-divider.vip-zone::after { background: linear-gradient(90deg, transparent, rgba(229, 166, 35, 0.35), transparent); }
+    .zone-divider.sweetbox-zone { color: #f472b6; }
+    .zone-divider.sweetbox-zone::before, .zone-divider.sweetbox-zone::after { background: linear-gradient(90deg, transparent, rgba(244, 114, 182, 0.4), transparent); }
+
     .seat-row {
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
         margin-bottom: 6px;
     }
     .row-label {
-        width: 24px;
-        font-weight: 700;
-        color: var(--text-muted);
-        font-size: 12px;
+        width: 22px;
+        font-weight: 800;
+        color: rgba(255,255,255,0.5);
+        font-size: 11px;
+        flex-shrink: 0;
+        text-align: center;
+    }
+    .aisle-gap {
+        width: 20px;
+        flex-shrink: 0;
+        position: relative;
+    }
+    .aisle-gap::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.14);
+        transform: translate(-50%, -50%);
     }
     .seat-btn {
         width: 32px;
         height: 30px;
-        border-radius: 6px;
-        border: 1px solid rgba(255,255,255,0.12);
-        background: rgba(255,255,255,0.04);
-        color: var(--text-sec);
-        font-size: 11px;
-        font-weight: 600;
+        border-radius: 8px 8px 5px 5px;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        border-bottom: 4px solid rgba(148, 163, 184, 0.42);
+        background: linear-gradient(180deg, #242b3b 0%, #191e2b 100%);
+        color: #cbd5e1;
+        font-size: 10px;
+        font-weight: 700;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        position: relative;
+        padding: 0;
+        flex-shrink: 0;
         transition: all 0.15s;
     }
-    .seat-btn:hover:not(.booked) {
-        border-color: var(--accent);
+    .seat-btn::before {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 5px;
+        right: 5px;
+        height: 2px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.14);
+        pointer-events: none;
+    }
+    .seat-btn:hover:not(.booked):not(.held) {
+        transform: translateY(-2px) scale(1.08);
+        border-color: #f0c050;
         color: #fff;
-    }
-    .seat-btn.selected {
-        background: var(--accent) !important;
-        border-color: var(--accent) !important;
-        color: #000 !important;
-        font-weight: 800;
-        transform: scale(1.08);
-    }
-    .seat-btn.booked {
-        background: rgba(255,255,255,0.02) !important;
-        border-color: transparent !important;
-        color: #444356 !important;
-        cursor: not-allowed;
-        text-decoration: line-through;
+        box-shadow: 0 4px 12px rgba(229, 166, 35, 0.35);
+        z-index: 3;
     }
     .seat-btn.seat-vip {
-        border-color: rgba(232,75,75,0.4);
-        color: #ff8e8e;
+        background: linear-gradient(180deg, rgba(229, 166, 35, 0.20) 0%, rgba(161, 108, 16, 0.14) 100%);
+        border-color: rgba(229, 166, 35, 0.55);
+        border-bottom-color: rgba(229, 166, 35, 0.85);
+        color: #fde68a;
     }
+    .seat-btn.seat-vip::before { background: rgba(253, 230, 138, 0.4); }
     .seat-btn.seat-couple {
-        width: 68px;
-        border-color: rgba(232,75,180,0.4);
-        color: #ffa1dc;
+        background: linear-gradient(180deg, rgba(236, 72, 153, 0.24) 0%, rgba(157, 23, 77, 0.22) 100%);
+        border-color: rgba(244, 114, 182, 0.65);
+        border-bottom-color: rgba(236, 72, 153, 0.9);
+        color: #fbcfe8;
+    }
+    .seat-btn.seat-couple::before { background: rgba(251, 207, 232, 0.45); }
+    .seat-btn.doi-left {
+        border-top-right-radius: 2px;
+        border-bottom-right-radius: 2px;
+        border-right-style: dashed;
+        margin-right: -4px;
+    }
+    .seat-btn.doi-right {
+        border-top-left-radius: 2px;
+        border-bottom-left-radius: 2px;
+        border-left: none;
+    }
+    .seat-btn.selected {
+        background: linear-gradient(180deg, #f5be3b 0%, #d49218 100%) !important;
+        border-color: #ffe08a !important;
+        border-bottom-color: #9e6b0c !important;
+        color: #0d0f12 !important;
+        font-weight: 800;
+        box-shadow: 0 0 12px rgba(229, 166, 35, 0.55);
+        transform: translateY(-1px) scale(1.05);
+        z-index: 2;
+    }
+    .seat-btn.seat-couple.selected {
+        background: linear-gradient(180deg, #f472b6 0%, #db2777 100%) !important;
+        border-color: #fbcfe8 !important;
+        border-bottom-color: #9d174d !important;
+        color: #fff !important;
+    }
+    .seat-btn.booked {
+        background: rgba(232, 75, 75, 0.14) !important;
+        border-color: rgba(232, 75, 75, 0.28) !important;
+        border-bottom-color: rgba(232, 75, 75, 0.35) !important;
+        color: rgba(255, 255, 255, 0.28) !important;
+        cursor: not-allowed !important;
+        text-decoration: line-through;
+    }
+    .seat-btn.held {
+        background: rgba(255, 140, 0, 0.22) !important;
+        border-color: rgba(255, 140, 0, 0.72) !important;
+        border-bottom-color: rgba(255, 140, 0, 0.92) !important;
+        color: #ffbe6b !important;
+        cursor: not-allowed !important;
     }
 
     /* Concessions / F&B Tabs */
@@ -397,18 +528,28 @@
                     <h6 class="text-white fw-bold mb-0" id="mapMovieTitle">Vui lòng chọn 1 suất chiếu ở trên</h6>
                     <small class="text-muted" id="mapRoomSubtitle">Sơ đồ ghế sẽ xuất hiện tức thì</small>
                 </div>
-                <!-- Chú thích loại ghế -->
-                <div class="d-flex gap-3 small">
-                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn" style="width:16px;height:16px;"></span> Trống</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn selected" style="width:16px;height:16px;"></span> Đang chọn</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn booked" style="width:16px;height:16px;"></span> Đã bán</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn seat-vip" style="width:16px;height:16px;"></span> VIP</span>
-                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn seat-couple" style="width:24px;height:16px;"></span> Đôi</span>
+                <!-- Chú thích loại ghế (Đồng bộ 100% với trang Khách hàng) -->
+                <div class="d-flex flex-wrap gap-3 small text-light">
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn" style="width:16px;height:15px;"></span> Thường</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn seat-vip" style="width:16px;height:15px;"></span> VIP</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn seat-couple" style="width:24px;height:15px;"></span> Đôi Sweetbox</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn selected" style="width:16px;height:15px;"></span> Đang chọn</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn held" style="width:16px;height:15px;"></span> Giữ online</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="seat-btn booked" style="width:16px;height:15px;"></span> Đã bán</span>
                 </div>
             </div>
 
-            <div class="cinema-screen"></div>
-            <div class="screen-label">MÀN HÌNH CHIẾU (SCREEN)</div>
+            <div class="screen-wrapper">
+                <div class="cinema-screen"></div>
+                <div class="screen-glow"></div>
+                <div class="screen-label">MÀN HÌNH CHIẾU</div>
+            </div>
+
+            <div class="hall-markers">
+                <span class="exit-pill"><i class="bi bi-door-open-fill"></i> LỐI VÀO</span>
+                <span><i class="bi bi-soundwave me-1"></i> Dolby Atmos · 2D Digital</span>
+                <span class="exit-pill">LỐI RA <i class="bi bi-box-arrow-right"></i></span>
+            </div>
 
             <div class="seat-matrix" id="seatMatrixContainer">
                 <div class="text-muted py-5">
@@ -486,13 +627,18 @@
                 </div>
 
                 <div id="memberBox" style="display:none;" class="mt-2">
-                    <div class="input-group input-group-sm mb-1">
-                        <input type="tel" class="form-control bg-dark text-white border-secondary" id="txtCustPhone" placeholder="Nhập SĐT khách hàng..." maxlength="12" />
-                        <button type="button" class="btn btn-outline-warning" onclick="lookupMember()">
+                    <div class="input-group input-group-sm mb-2">
+                        <input type="tel" class="form-control bg-dark text-white border-secondary" id="txtCustPhone"
+                               placeholder="Nhập SĐT khách hàng (nhấn Enter)..." maxlength="15"
+                               onkeydown="if(event.key==='Enter'){ event.preventDefault(); lookupMember(); }" />
+                        <button type="button" class="btn btn-warning fw-bold" onclick="lookupMember()" title="Tìm khách theo SĐT">
                             <i class="bi bi-search"></i>
                         </button>
                     </div>
-                    <div id="memberInfo" class="small text-muted" style="min-height:18px;"></div>
+                    <div id="memberInfo" class="small mb-1" style="min-height:20px; color:#cbd5e1;"></div>
+                    <div id="newMemberNameWrap" style="display:none;" class="mt-1">
+                        <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary" id="txtNewCustName" placeholder="Nhập họ tên khách mới (tùy chọn)..." />
+                    </div>
                 </div>
             </div>
 
@@ -663,7 +809,17 @@
         });
     }
 
-    // Render Sơ đồ ghế từ JSON
+    // Render Sơ đồ ghế thực tế từ JSON (đồng bộ 1:1 với giao diện Khách hàng)
+    var posSeatByRowCol = {};
+    var posMaxSeats = 8;
+
+    function isSeatVip(g) {
+        return (g.MaLoaiGhe && g.MaLoaiGhe.toUpperCase() === 'LG02') || (g.TenLoaiGhe && g.TenLoaiGhe.trim().toUpperCase() === 'VIP');
+    }
+    function isSeatCouple(g) {
+        return (g.MaLoaiGhe && g.MaLoaiGhe.toUpperCase() === 'LG03') || (g.TenLoaiGhe && g.TenLoaiGhe.indexOf('Đôi') >= 0);
+    }
+
     function renderSeatMap(data) {
         document.getElementById('lblSelectedSchedule').innerText = data.tenPhim + ' (' + data.gioChieu + ')';
         document.getElementById('mapMovieTitle').innerText = data.tenPhim;
@@ -671,65 +827,146 @@
 
         var container = document.getElementById('seatMatrixContainer');
         container.innerHTML = '';
+        posSeatByRowCol = {};
+        posMaxSeats = data.maxSeats || 8;
 
-        // Gom nhóm theo hàng ghế
-        var rows = {};
+        var aisleAfterCols = data.aisleAfterCols || [];
+        var rowsMap = {};
+        var rowOrder = [];
+
         data.danhSachGhe.forEach(function(g) {
-            var r = g.HangGhe;
-            if (!rows[r]) rows[r] = [];
-            rows[r].push(g);
+            var rKey = g.SoHang || g.HangGhe;
+            if (!rowsMap[rKey]) {
+                rowsMap[rKey] = { letter: g.HangGhe, seats: [] };
+                rowOrder.push(rKey);
+            }
+            rowsMap[rKey].seats.push(g);
+            posSeatByRowCol[rKey + '_' + g.CotGhe] = g;
         });
 
-        for (var rowKey in rows) {
+        var prevZone = '';
+        rowOrder.forEach(function(rKey) {
+            var rowObj = rowsMap[rKey];
+            var rowSeats = rowObj.seats.sort(function(a, b) { return a.CotGhe - b.CotGhe; });
+
+            var rowHasCouple = rowSeats.some(isSeatCouple);
+            var rowHasVip = rowSeats.some(isSeatVip);
+            var currentZone = rowHasCouple ? 'SWEETBOX' : (rowHasVip ? 'VIP' : 'STANDARD');
+
+            if (currentZone !== prevZone) {
+                if (currentZone === 'VIP') {
+                    var divVip = document.createElement('div');
+                    divVip.className = 'zone-divider vip-zone';
+                    divVip.innerHTML = '<i class="bi bi-star-fill"></i> KHU VỰC VIP · TẦM NHÌN ĐẸP NHẤT <i class="bi bi-star-fill"></i>';
+                    container.appendChild(divVip);
+                } else if (currentZone === 'SWEETBOX') {
+                    var divSw = document.createElement('div');
+                    divSw.className = 'zone-divider sweetbox-zone';
+                    divSw.innerHTML = '<i class="bi bi-heart-fill"></i> HÀNG GHẾ ĐÔI SWEETBOX (TỰ GHÉP CẶP) <i class="bi bi-heart-fill"></i>';
+                    container.appendChild(divSw);
+                }
+                prevZone = currentZone;
+            }
+
             var rowDiv = document.createElement('div');
             rowDiv.className = 'seat-row';
 
-            var label = document.createElement('span');
-            label.className = 'row-label';
-            label.innerText = rowKey;
-            rowDiv.appendChild(label);
+            var lblLeft = document.createElement('span');
+            lblLeft.className = 'row-label';
+            lblLeft.innerText = rowObj.letter;
+            rowDiv.appendChild(lblLeft);
 
-            rows[rowKey].forEach(function(g) {
+            rowSeats.forEach(function(g, idx) {
                 var btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'seat-btn';
                 btn.id = 'seat_' + g.MaGhe;
                 btn.innerText = g.SoGhe;
-                btn.title = g.SoGhe + ' (' + g.TenLoaiGhe + ' - ' + formatMoney(g.GiaGhe) + ')';
+                btn.title = g.SoGhe + ' (' + g.TenLoaiGhe + ' - ' + formatMoney(g.GiaGhe) + ')' + (g.DangGiuOnline ? ' [Đang giữ online]' : '');
 
-                if (g.MaLoaiGhe && g.MaLoaiGhe.toUpperCase() === 'VIP') btn.classList.add('seat-vip');
-                if (g.MaLoaiGhe && (g.MaLoaiGhe.toUpperCase() === 'COUPLE' || g.MaLoaiGhe.toUpperCase() === 'DOI')) btn.classList.add('seat-couple');
+                var vip = isSeatVip(g);
+                var couple = isSeatCouple(g);
+                if (vip) btn.classList.add('seat-vip');
+                if (couple) {
+                    btn.classList.add('seat-couple');
+                    btn.classList.add((g.CotGhe % 2 === 1) ? 'doi-left' : 'doi-right');
+                }
 
                 if (g.DaDat) {
                     btn.classList.add('booked');
                     btn.disabled = true;
+                } else if (g.DangGiuOnline) {
+                    btn.classList.add('held');
+                    btn.disabled = true;
                 } else {
-                    btn.onclick = function() { toggleSeatSelect(g); };
+                    btn.onclick = function() { toggleSeatSelect(g, rKey); };
                 }
 
                 rowDiv.appendChild(btn);
+
+                if (aisleAfterCols.indexOf(g.CotGhe) >= 0 && idx < rowSeats.length - 1) {
+                    var aisle = document.createElement('span');
+                    aisle.className = 'aisle-gap';
+                    aisle.title = 'Lối đi';
+                    rowDiv.appendChild(aisle);
+                }
             });
+
+            var lblRight = document.createElement('span');
+            lblRight.className = 'row-label';
+            lblRight.innerText = rowObj.letter;
+            rowDiv.appendChild(lblRight);
 
             container.appendChild(rowDiv);
-        }
+        });
     }
 
-    // Click chọn / bỏ chọn ghế
-    function toggleSeatSelect(seat) {
-        var idx = selectedSeats.findIndex(s => s.maGhe === seat.MaGhe);
-        var btn = document.getElementById('seat_' + seat.MaGhe);
+    // Click chọn / bỏ chọn ghế (tự động ghép cặp Sweetbox & giới hạn tối đa 8 ghế)
+    function toggleSeatSelect(seat, rowKey) {
+        var group = [seat];
+        if (isSeatCouple(seat)) {
+            var partnerCol = (seat.CotGhe % 2 === 1) ? (seat.CotGhe + 1) : (seat.CotGhe - 1);
+            var partner = posSeatByRowCol[rowKey + '_' + partnerCol];
+            if (partner && isSeatCouple(partner)) {
+                group.push(partner);
+            }
+        }
 
-        if (idx >= 0) {
-            selectedSeats.splice(idx, 1);
-            if (btn) btn.classList.remove('selected');
-        } else {
-            selectedSeats.push({
-                maGhe: seat.MaGhe,
-                soGhe: seat.SoGhe,
-                giaGhe: seat.GiaGhe,
-                tenLoaiGhe: seat.TenLoaiGhe
+        var allSelected = group.every(function(s) {
+            return selectedSeats.some(function(x) { return x.maGhe === s.MaGhe; });
+        });
+
+        if (allSelected) {
+            group.forEach(function(s) {
+                var idx = selectedSeats.findIndex(function(x) { return x.maGhe === s.MaGhe; });
+                if (idx >= 0) selectedSeats.splice(idx, 1);
+                var btn = document.getElementById('seat_' + s.MaGhe);
+                if (btn) btn.classList.remove('selected');
             });
-            if (btn) btn.classList.add('selected');
+        } else {
+            var toAdd = group.filter(function(s) {
+                return !selectedSeats.some(function(x) { return x.maGhe === s.MaGhe; });
+            });
+            for (var i = 0; i < toAdd.length; i++) {
+                if (toAdd[i].DaDat || toAdd[i].DangGiuOnline) {
+                    alert('Cặp ghế Sweetbox này có ghế đã bán hoặc đang được giữ online!');
+                    return;
+                }
+            }
+            if (selectedSeats.length + toAdd.length > posMaxSeats) {
+                alert('Mỗi giao dịch tối đa ' + posMaxSeats + ' ghế. Vui lòng bỏ bớt ghế trước khi chọn thêm.');
+                return;
+            }
+            toAdd.forEach(function(s) {
+                selectedSeats.push({
+                    maGhe: s.MaGhe,
+                    soGhe: s.SoGhe,
+                    giaGhe: s.GiaGhe,
+                    tenLoaiGhe: s.TenLoaiGhe
+                });
+                var btn = document.getElementById('seat_' + s.MaGhe);
+                if (btn) btn.classList.add('selected');
+            });
         }
 
         updateSeatSelectionDisplay();
@@ -826,31 +1063,58 @@
     }
 
     // 5. Khách hàng: Switch Vãng lai vs Thành viên
+    var foundCustomerName = '';
+
     function toggleWalkIn(isWalkIn) {
         document.getElementById('memberBox').style.display = isWalkIn ? 'none' : 'block';
         if (isWalkIn) {
             document.getElementById('memberInfo').innerHTML = '';
             document.getElementById('txtCustPhone').value = '';
+            document.getElementById('newMemberNameWrap').style.display = 'none';
+            document.getElementById('txtNewCustName').value = '';
+            foundCustomerName = '';
+        } else {
+            setTimeout(function() { document.getElementById('txtCustPhone').focus(); }, 100);
         }
     }
 
     function lookupMember() {
         var phone = document.getElementById('txtCustPhone').value.trim();
-        if (!phone) return;
-
         var infoDiv = document.getElementById('memberInfo');
-        infoDiv.innerHTML = '<span class="text-warning spinner-border spinner-border-sm"></span> Tra cứu...';
+        var nameWrap = document.getElementById('newMemberNameWrap');
+
+        if (!phone) {
+            infoDiv.innerHTML = '<span class="text-warning"><i class="bi bi-exclamation-circle"></i> Vui lòng nhập số điện thoại để tìm kiếm.</span>';
+            return;
+        }
+
+        infoDiv.innerHTML = '<span class="text-warning"><span class="spinner-border spinner-border-sm me-1"></span> Đang tra cứu khách hàng...</span>';
+        nameWrap.style.display = 'none';
+        foundCustomerName = '';
 
         $.ajax({
             url: '@Url.Action("TraCuuKhachHang", "NhanVien")',
             type: 'GET',
             data: { sdt: phone },
             success: function(res) {
-                if (res.found) {
-                    infoDiv.innerHTML = '<span class="text-success"><i class="bi bi-check-circle-fill"></i> <strong>' + res.hoTen + '</strong> (' + res.soDonDaDat + ' đơn cũ)</span>';
+                if (res && res.found) {
+                    foundCustomerName = res.hoTen || '';
+                    document.getElementById('txtCustPhone').value = res.sdt || phone;
+                    infoDiv.innerHTML =
+                        '<div class="p-2 rounded mt-1" style="background:rgba(75,232,124,0.1); border:1px solid rgba(75,232,124,0.35); color:#e2e8f0;">' +
+                        '<div class="d-flex justify-content-between align-items-center">' +
+                        '<strong class="text-success"><i class="bi bi-person-check-fill me-1"></i>' + res.hoTen + '</strong>' +
+                        '<span class="badge bg-warning text-dark">' + (res.hangThanhVien || 'Member') + '</span>' +
+                        '</div>' +
+                        '<div class="mt-1" style="font-size:11.5px; color:#cbd5e1;">SĐT: ' + (res.sdt || phone) + ' · Điểm: <strong class="text-warning">' + (res.diemTichLuy || 0) + '</strong> · ' + res.soDonDaDat + ' đơn (' + res.tongChiTieu + ')</div>' +
+                        '</div>';
                 } else {
-                    infoDiv.innerHTML = '<span class="text-warning"><i class="bi bi-info-circle"></i> SĐT mới (Hệ thống sẽ tự tạo hội viên mới)</span>';
+                    infoDiv.innerHTML = '<span class="text-warning"><i class="bi bi-person-plus me-1"></i> Không tìm thấy SĐT này — Hệ thống sẽ tạo hội viên mới khi xuất vé.</span>';
+                    nameWrap.style.display = 'block';
                 }
+            },
+            error: function() {
+                infoDiv.innerHTML = '<span class="text-danger">Lỗi kết nối khi tra cứu khách hàng.</span>';
             }
         });
     }
@@ -907,6 +1171,8 @@
 
         var isWalkIn = document.getElementById('chkWalkIn').checked;
         var phone = isWalkIn ? '' : document.getElementById('txtCustPhone').value.trim();
+        var newName = document.getElementById('txtNewCustName') ? document.getElementById('txtNewCustName').value.trim() : '';
+        var custNameToSend = isWalkIn ? 'Khách vãng lai' : (foundCustomerName || newName || '');
         var payMethod = document.querySelector('input[name="posPayMethod"]:checked').value;
         var cashGiven = parseFloat(document.getElementById('txtCashGiven').value) || grandTotal;
 
@@ -931,7 +1197,7 @@
                 selectedSeats: seatCodes,
                 fnbJson: JSON.stringify(fnbPayload),
                 sdtKhach: phone,
-                hoTenKhach: isWalkIn ? 'Khách vãng lai' : '',
+                hoTenKhach: custNameToSend,
                 maKm: kmId,
                 paymentMethod: payMethod,
                 tienKhachDua: cashGiven

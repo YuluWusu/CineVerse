@@ -2,12 +2,14 @@
 @using System
 @using System.Collections.Generic
 @using System.Linq
+@using DoAn_QuanLyVeXemPhimTrucTiep.Models
 @using DoAn_QuanLyVeXemPhimTrucTiep.Services
 @{
     Layout = "~/Views/Shared/_NhanVienLayout.cshtml";
     ViewBag.Title = "Soát vé & Nhận bắp nước (QR Scanner)";
     string tuKhoa = ViewBag.TuKhoa as string;
     string maRap = ViewBag.MaRap as string ?? "";
+    var donGanDay = ViewBag.DonGanDay as List<DONHANG> ?? new List<DONHANG>();
 }
 
 @section Styles {
@@ -188,32 +190,77 @@
             </div>
         </div>
 
-        <div class="d-flex gap-2 justify-content-center mb-4">
+        <div class="d-flex flex-wrap gap-2 justify-content-center mb-3">
             <button type="button" class="btn btn-warning btn-sm fw-bold px-3" id="btnToggleCam" onclick="toggleCamera()">
                 <i class="bi bi-play-circle-fill me-1"></i> Bật Camera
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="switchCamera()">
+            <button type="button" class="btn btn-outline-light btn-sm" onclick="switchCamera()">
                 <i class="bi bi-arrow-repeat me-1"></i> Đổi Camera
             </button>
+            <label class="btn btn-outline-info btn-sm mb-0" style="cursor:pointer;" title="Quét mã QR từ ảnh chụp màn hình E-Ticket không cần Webcam">
+                <i class="bi bi-image me-1"></i> Quét từ ảnh QR
+                <input type="file" id="qrImageInput" accept="image/*" style="display:none;" onchange="scanQrFromImage(this)" />
+            </label>
         </div>
+
+        <div id="camErrorBox" class="alert alert-warning text-start small py-2 px-3 mb-3" style="display:none; background:rgba(232,184,75,0.12); border:1px solid rgba(232,184,75,0.4); color:#fde68a;"></div>
 
         <!-- Ô nhập mã vé / Máy quét mã vạch cầm tay -->
         <div class="border-top border-secondary border-opacity-25 pt-3 text-start">
-            <label class="text-muted small fw-bold mb-1">
+            <label class="text-light small fw-bold mb-1">
                 <i class="bi bi-upc-scan text-warning me-1"></i> Máy quét mã vạch hoặc Nhập tay:
             </label>
             <div class="input-group">
                 <input type="text" class="form-control bg-dark text-white border-secondary font-monospace" 
-                       id="txtManualCode" placeholder="Quét mã QR hoặc nhập: CKI-..., VE..., DH..." 
+                       id="txtManualCode" placeholder="Quét mã QR hoặc nhập: CKI-..., CV-..., DH..." 
                        autofocus autocomplete="off" onkeydown="handleManualCodeKey(event)" />
-                <button type="button" class="btn btn-warning" onclick="submitManualCode()">
+                <button type="button" class="btn btn-warning fw-bold" onclick="submitManualCode()">
                     <i class="bi bi-arrow-right-circle-fill"></i>
                 </button>
             </div>
-            <div class="text-muted small mt-1" style="font-size:11px;">
-                Hỗ trợ súng bắn Barcode/QR Scanner cầm tay USB &amp; Bluetooth (Nhấn Enter tự động tra soát).
+            <div class="text-muted small mt-1" style="font-size:11.5px;">
+                Hỗ trợ súng bắn Barcode/QR cầm tay, tải ảnh QR, hoặc nhập mã đơn (<strong class="text-warning">DH004</strong>) / mã check-in (<strong class="text-warning">CKI-...</strong>) rồi nhấn Enter.
             </div>
         </div>
+
+        @if (donGanDay.Any())
+        {
+            <div class="border-top border-secondary border-opacity-25 mt-3 pt-3 text-start">
+                <div class="small fw-bold text-warning mb-2">
+                    <i class="bi bi-lightning-charge-fill me-1"></i> Chọn nhanh đơn gần đây để test soát vé:
+                </div>
+                <div class="d-flex flex-column gap-1" style="max-height: 170px; overflow-y: auto;">
+                    @foreach (var dh in donGanDay)
+                    {
+                        string maDh = dh.MA_DONHANG != null ? dh.MA_DONHANG.Trim() : "";
+                        string codeToScan = !string.IsNullOrWhiteSpace(dh.MACHECKIN) ? dh.MACHECKIN.Trim() : maDh;
+                        bool daTT = (dh.TRANGTHAI == "DaThanhToan" || dh.TRANGTHAITHANHTOAN == "DaThanhToan");
+                        bool daSoat = !string.IsNullOrEmpty(dh.TRANGTHAISOATVE) && dh.TRANGTHAISOATVE.Trim().Equals("DaSoatVe", StringComparison.OrdinalIgnoreCase);
+                        string tenPhimShort = (dh.LICHCHIEU != null && dh.LICHCHIEU.PHIM != null) ? dh.LICHCHIEU.PHIM.TEN_PHIM : "Vé xem phim";
+                        <button type="button"
+                                class="btn btn-sm text-start d-flex justify-content-between align-items-center"
+                                style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; font-size:12px;"
+                                onclick="processCheckInLookup('@codeToScan')">
+                            <span class="text-truncate me-2">
+                                <strong class="text-warning font-monospace">@maDh</strong> · @tenPhimShort
+                            </span>
+                            @if (daSoat)
+                            {
+                                <span class="badge bg-info text-dark">Đã soát</span>
+                            }
+                            else if (daTT)
+                            {
+                                <span class="badge bg-success">Sẵn sàng</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Chờ thu tiền</span>
+                            }
+                        </button>
+                    }
+                </div>
+            </div>
+        }
     </div>
 
     <!-- CỘT PHẢI: KẾT QUẢ ĐỐI SOÁT REAL-TIME & THAO TÁC -->
@@ -295,6 +342,9 @@
                 <div class="mt-3" id="resActionButtons">
                     <button type="button" class="btn-action-checkin" id="btnConfirmCheckIn" onclick="confirmCheckInNow()">
                         <i class="bi bi-box-arrow-in-right me-2"></i> XÁC NHẬN CHO KHÁCH VÀO PHÒNG CHIẾU
+                    </button>
+                    <button type="button" class="btn btn-warning btn-lg w-100 fw-bold mt-2" id="btnCollectCounterPay" style="display:none;" onclick="collectCounterPaymentNow()">
+                        <i class="bi bi-cash-coin me-2"></i> THU TIỀN TẠI QUẦY &amp; KÍCH HOẠT VÉ
                     </button>
                 </div>
             </div>
@@ -394,70 +444,122 @@
         }
     }
 
+    var availableCameras = [];
+    var currentCameraIndex = 0;
+
+    function showCamNotice(msg) {
+        var box = document.getElementById('camErrorBox');
+        if (!box) return;
+        if (!msg) {
+            box.style.display = 'none';
+            box.innerHTML = '';
+        } else {
+            box.innerHTML = '<i class="bi bi-info-circle-fill me-1"></i> ' + msg;
+            box.style.display = 'block';
+        }
+    }
+
     function startCamera() {
         var btn = document.getElementById('btnToggleCam');
         var laser = document.getElementById('scannerLaser');
         var placeholder = document.getElementById('camPlaceholder');
+        showCamNotice('');
+
+        if (typeof Html5Qrcode === 'undefined') {
+            showCamNotice('Không tải được thư viện Camera QR (kiểm tra kết nối mạng). Bạn vẫn có thể nhập mã Check-in hoặc bấm chọn nhanh đơn bên dưới để test.');
+            return;
+        }
 
         if (!html5QrCode) {
             html5QrCode = new Html5Qrcode("qrReader");
         }
 
-        Html5Qrcode.getCameras().then(cameras => {
-            if (cameras && cameras.length) {
-                // Ưu tiên camera sau (back/environment camera) nếu có
-                var selectedCam = cameras[cameras.length - 1].id;
-                currentCameraId = selectedCam;
+        var config = { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 };
 
-                html5QrCode.start(
-                    selectedCam,
-                    {
-                        fps: 10,
-                        qrbox: { width: 250, height: 250 },
-                        aspectRatio: 1.0
-                    },
-                    (decodedText, decodedResult) => {
-                        handleQrDetected(decodedText);
-                    },
-                    (errorMessage) => {
-                        // ignore parse frame errors
-                    }
-                ).then(() => {
-                    isCameraRunning = true;
-                    btn.className = 'btn btn-danger btn-sm fw-bold px-3';
-                    btn.innerHTML = '<i class="bi bi-stop-circle-fill me-1"></i> Tắt Camera';
-                    laser.style.display = 'block';
-                    placeholder.style.display = 'none';
-                }).catch(err => {
-                    alert('Không thể mở Camera: ' + err);
-                });
+        function onStarted() {
+            isCameraRunning = true;
+            btn.className = 'btn btn-danger btn-sm fw-bold px-3';
+            btn.innerHTML = '<i class="bi bi-stop-circle-fill me-1"></i> Tắt Camera';
+            laser.style.display = 'block';
+            placeholder.style.display = 'none';
+            showCamNotice('');
+        }
+
+        Html5Qrcode.getCameras().then(function(cameras) {
+            availableCameras = cameras || [];
+            if (availableCameras.length > 0) {
+                var selectedCam = availableCameras[currentCameraIndex % availableCameras.length].id;
+                currentCameraId = selectedCam;
+                html5QrCode.start(selectedCam, config, handleQrDetected, function() {})
+                    .then(onStarted)
+                    .catch(function() {
+                        // Thử fallback sang camera trước (facingMode: user) cho laptop/PC
+                        html5QrCode.start({ facingMode: "user" }, config, handleQrDetected, function() {})
+                            .then(onStarted)
+                            .catch(function(err2) {
+                                showCamNotice('Không thể bật Webcam (' + err2 + '). Nếu máy bàn không có Camera hoặc trình duyệt chặn quyền Camera trên HTTP, bạn hãy dùng nút <strong>"Quét từ ảnh QR"</strong>, <strong>nhập mã tay</strong>, hoặc <strong>bấm chọn nhanh đơn bên dưới</strong>.');
+                            });
+                    });
             } else {
-                alert('Không tìm thấy thiết bị Camera trên máy tính/điện thoại.');
+                showCamNotice('Máy tính hiện không tìm thấy Webcam. Bạn có thể bấm <strong>"Quét từ ảnh QR"</strong> (tải ảnh QR từ E-Ticket), <strong>nhập mã Check-in</strong>, hoặc <strong>chọn nhanh đơn bên dưới</strong> để test Check-in ngay!');
             }
-        }).catch(err => {
-            alert('Lỗi truy cập danh sách Camera: ' + err);
+        }).catch(function(err) {
+            showCamNotice('Trình duyệt chưa cấp quyền truy cập Camera (' + err + '). Bạn có thể dùng nút <strong>"Quét từ ảnh QR"</strong>, nhập mã tay, hoặc chọn nhanh đơn bên dưới để test Check-in!');
         });
+    }
+
+    function scanQrFromImage(input) {
+        if (!input.files || !input.files.length) return;
+        var file = input.files[0];
+        showCamNotice('');
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("qrReader");
+        }
+        var doScan = function() {
+            html5QrCode.scanFile(file, true)
+                .then(function(decodedText) {
+                    handleQrDetected(decodedText);
+                    input.value = '';
+                })
+                .catch(function() {
+                    showCamNotice('Không nhận diện được mã QR rõ nét trong ảnh này. Hãy thử ảnh chụp rõ vùng mã QR trên E-Ticket hoặc nhập tay mã Check-in.');
+                    input.value = '';
+                });
+        };
+        if (isCameraRunning) {
+            html5QrCode.stop().then(function() {
+                isCameraRunning = false;
+                doScan();
+            }).catch(doScan);
+        } else {
+            doScan();
+        }
     }
 
     function stopCamera() {
         if (html5QrCode && isCameraRunning) {
-            html5QrCode.stop().then(() => {
+            html5QrCode.stop().then(function() {
                 isCameraRunning = false;
                 document.getElementById('btnToggleCam').className = 'btn btn-warning btn-sm fw-bold px-3';
                 document.getElementById('btnToggleCam').innerHTML = '<i class="bi bi-play-circle-fill me-1"></i> Bật Camera';
                 document.getElementById('scannerLaser').style.display = 'none';
                 document.getElementById('camPlaceholder').style.display = 'block';
+            }).catch(function() {
+                isCameraRunning = false;
             });
         }
     }
 
     function switchCamera() {
+        if (availableCameras.length > 1) {
+            currentCameraIndex = (currentCameraIndex + 1) % availableCameras.length;
+        }
         if (!isCameraRunning) {
             startCamera();
             return;
         }
         stopCamera();
-        setTimeout(startCamera, 500);
+        setTimeout(startCamera, 450);
     }
 
     // 2. Xử lý khi nhận diện được mã QR
@@ -527,6 +629,9 @@
         var text = document.getElementById('resBadgeText');
         var notice = document.getElementById('resNoticeMsg');
         var actionBtn = document.getElementById('btnConfirmCheckIn');
+        var payBtn = document.getElementById('btnCollectCounterPay');
+        var payBadge = document.getElementById('resPaymentStatus');
+        if (payBtn) payBtn.style.display = 'none';
 
         // Reset classes
         card.className = 'result-card';
@@ -542,7 +647,9 @@
             notice.innerText = data.ThongBao;
             actionBtn.style.display = 'block';
             actionBtn.disabled = false;
+            actionBtn.className = 'btn-action-checkin';
             actionBtn.innerHTML = '<i class="bi bi-box-arrow-in-right me-2"></i> XÁC NHẬN CHO KHÁCH VÀO PHÒNG CHIẾU';
+            if (payBadge) { payBadge.className = 'badge bg-success mb-2'; payBadge.innerText = 'ĐÃ THANH TOÁN'; }
         } else if (data.LoaiKetQua === 'DA_CHECK_IN') {
             // CẢNH BÁO GIAN LẬN: ĐÃ CHECK-IN
             playBuzzError();
@@ -553,8 +660,21 @@
             notice.className = 'small fw-bold text-danger';
             notice.innerText = data.ThongBao;
             actionBtn.style.display = 'none';
+            if (payBadge) { payBadge.className = 'badge bg-info text-dark mb-2'; payBadge.innerText = 'ĐÃ SOÁT VÉ'; }
+        } else if (data.LoaiKetQua === 'CHUA_THANH_TOAN') {
+            // ĐƠN GIỮ CHỖ THANH TOÁN TẠI QUẦY
+            playBuzzError();
+            card.classList.add('state-warn');
+            badge.className = 'result-badge badge-warn';
+            icon.className = 'bi bi-cash-coin';
+            text.innerText = 'CHỜ THANH TOÁN TẠI QUẦY';
+            notice.className = 'small fw-bold text-warning';
+            notice.innerText = data.ThongBao;
+            actionBtn.style.display = 'none';
+            if (payBtn) { payBtn.style.display = 'block'; payBtn.disabled = false; }
+            if (payBadge) { payBadge.className = 'badge bg-warning text-dark mb-2'; payBadge.innerText = 'CHƯA THANH TOÁN'; }
         } else {
-            // CÁC LỖI KHÁC (Chưa thanh toán, Sai rạp, Hết hạn)
+            // CÁC LỖI KHÁC (Sai rạp, Hết hạn, Chưa đến giờ)
             playBuzzError();
             card.classList.add('state-warn');
             badge.className = 'result-badge badge-warn';
@@ -563,6 +683,7 @@
             notice.className = 'small fw-bold text-warning';
             notice.innerText = data.ThongBao;
             actionBtn.style.display = 'none';
+            if (payBadge) { payBadge.className = 'badge bg-secondary mb-2'; payBadge.innerText = data.LoaiKetQua || 'KHÔNG HỢP LỆ'; }
         }
 
         // Điền dữ liệu
@@ -656,6 +777,35 @@
             error: function() {
                 alert('Lỗi kết nối khi xác nhận check-in.');
                 btn.disabled = false;
+            }
+        });
+    }
+
+    // 5b. Thu tiền tại quầy cho đơn giữ chỗ rồi tự động kiểm tra lại để Check-in
+    function collectCounterPaymentNow() {
+        if (!currentScannedData || !currentScannedData.MaDonHang) return;
+        var payBtn = document.getElementById('btnCollectCounterPay');
+        payBtn.disabled = true;
+        payBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Đang xác nhận thu tiền...';
+
+        $.ajax({
+            url: '@Url.Action("ThuTienTaiQuay", "NhanVien")',
+            type: 'POST',
+            data: { maDonHang: currentScannedData.MaDonHang },
+            success: function(res) {
+                if (res.success) {
+                    playBeepSuccess();
+                    processCheckInLookup(currentScannedData.MaCheckIn || currentScannedData.MaDonHang);
+                } else {
+                    alert(res.message || 'Không thể thu tiền đơn hàng.');
+                    payBtn.disabled = false;
+                    payBtn.innerHTML = '<i class="bi bi-cash-coin me-2"></i> THU TIỀN TẠI QUẦY &amp; KÍCH HOẠT VÉ';
+                }
+            },
+            error: function() {
+                alert('Lỗi kết nối khi thu tiền tại quầy.');
+                payBtn.disabled = false;
+                payBtn.innerHTML = '<i class="bi bi-cash-coin me-2"></i> THU TIỀN TẠI QUẦY &amp; KÍCH HOẠT VÉ';
             }
         });
     }

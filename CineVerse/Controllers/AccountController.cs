@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
@@ -120,7 +121,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             Session["KhachHang"] = kh;
             Session["VaiTro"] = result.IsAdmin ? "ADMIN" : "KHACHHANG";
             Session["HoTen"] = result.User.HOTEN;
-            Session["MaTaiKhoan"] = result.User.MA_TAIKHOAN.Trim();
+            string maTk = result.User.MA_TAIKHOAN.Trim();
+            Session["MaTaiKhoan"] = maTk;
+
+            // Khôi phục giỏ hàng bền vững của tài khoản (gộp với giỏ tạm trước khi đăng nhập nếu có)
+            var guestCart = Session["GioHang"] as List<GioHangItem>;
+            var savedCart = CartPersistenceService.LoadCart(maTk);
+            var mergedCart = CartPersistenceService.MergeCarts(savedCart, guestCart);
+            Session["GioHang"] = mergedCart;
+            CartPersistenceService.SaveCart(maTk, mergedCart);
 
             TempData["ToastMessage"] =
                 "Đăng nhập thành công! Chào mừng " +
@@ -221,6 +230,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         // GET: Account/DangXuat
         public ActionResult DangXuat()
         {
+            // Lưu giỏ hàng hiện tại của tài khoản trước khi xóa Session
+            var kh = Session["KhachHang"] as KHACHHANG;
+            string maTk = (Session["MaTaiKhoan"] as string) ?? (kh != null && !string.IsNullOrEmpty(kh.MA_KHACHHANG) ? kh.MA_KHACHHANG.Trim() : null);
+            var currentCart = Session["GioHang"] as List<GioHangItem>;
+            if (!string.IsNullOrEmpty(maTk) && currentCart != null)
+            {
+                CartPersistenceService.SaveCart(maTk, currentCart);
+            }
+
             Session.Clear();
             TempData["ToastMessage"] = "Bạn đã đăng xuất an toàn khỏi hệ thống.";
             TempData["ToastType"] = "info";

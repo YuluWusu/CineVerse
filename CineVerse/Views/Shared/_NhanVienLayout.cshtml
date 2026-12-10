@@ -22,7 +22,7 @@
             --blue: #4b8be8;
             --text-pri: #f0eff5;
             --text-sec: #a09fb8;
-            --text-muted: #5e5d72;
+            --text-muted: #a4adc0;
             --border: rgba(255,255,255,.07);
             --sidebar-w: 240px;
             --font-display: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Roboto', 'Helvetica Neue', Arial, sans-serif;
@@ -706,6 +706,17 @@
                 left: 0;
             }
         }
+        /* Dark-mode Bootstrap 5.3 contrast overrides */
+        :root {
+            --bs-secondary-color: #a4adc0;
+            --bs-tertiary-color: #8f99ae;
+            --bs-body-color: #f0eff5;
+        }
+        .text-muted { color: #a4adc0 !important; }
+        .text-secondary { color: #b6bfd2 !important; }
+        .input-group-text.bg-dark { color: #cbd5e1 !important; }
+        .form-control::placeholder, .form-select::placeholder, textarea::placeholder { color: #8c96ad !important; opacity: 1; }
+        .bg-white .text-muted, .text-dark .text-muted { color: #555e6d !important; }
     </style>
     @RenderSection("Styles", required: false)
 </head>

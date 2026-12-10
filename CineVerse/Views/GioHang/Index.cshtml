@@ -267,13 +267,19 @@
                             </form>
                         </div>
 
+                        @{
+                            bool coBapNuocTrongGio = Model.Items.Any(i => i.LoaiItem != "VE");
+                        }
                         <div class="table-responsive">
                             <table class="cart-table">
                                 <thead>
                                     <tr>
-                                        <th>Sản phẩm</th>
+                                        <th>Sản phẩm / Vé</th>
                                         <th>Đơn giá</th>
-                                        <th style="text-align: center;">Số lượng</th>
+                                        @if (coBapNuocTrongGio)
+                                        {
+                                            <th style="text-align: center;">Số lượng</th>
+                                        }
                                         <th style="text-align: right;">Thành tiền</th>
                                         <th style="text-align: center;">Thao tác</th>
                                     </tr>
@@ -281,42 +287,52 @@
                                 <tbody>
                                     @foreach (var item in Model.Items)
                                     {
+                                        bool laVe = item.LoaiItem == "VE";
+                                        string thumbUrl = laVe
+                                            ? (!string.IsNullOrEmpty(item.HinhAnh) ? Url.Content("~/Content/HinhAnh/" + item.HinhAnh) : "https://placehold.co/100x140/15151f/e5a623?text=VE")
+                                            : (!string.IsNullOrEmpty(item.HinhAnh) ? Url.Content("~/Content/img/fnb/" + item.HinhAnh) : "https://placehold.co/100x100/15151f/e5a623?text=F%26B");
+                                        string fallbackThumb = laVe
+                                            ? "https://placehold.co/100x140/15151f/e5a623?text=VE"
+                                            : "https://placehold.co/100x100/15151f/e5a623?text=F%26B";
                                         <tr class="cart-item-row">
                                             <td>
                                                 <div class="d-flex align-items-center gap-3">
-                                                    <img src="~/Content/img/fnb/@item.HinhAnh" class="item-thumb"
-                                                         onerror="this.src='https://placehold.co/100x100/15151f/888?text=F%26B'" alt="@item.TenSanPham" />
+                                                    <img src="@thumbUrl" class="item-thumb"
+                                                         onerror="this.onerror=null; this.src='@fallbackThumb'" alt="@item.TenSanPham" />
                                                     <div>
                                                         <div class="fw-bold text-white">@item.TenSanPham</div>
-                                                        <div class="small text-muted">@item.TuyChon</div>
-                                                        @if (item.LoaiItem == "VE")
+                                                        <div class="small" style="color: #cbd5e1;">@item.TuyChon</div>
+                                                        @if (laVe)
                                                         {
-                                                            <span class="badge bg-warning text-dark mt-1" style="font-size: 10px;">VÉ XEM PHIM</span>
+                                                            <span class="badge bg-warning text-dark mt-1" style="font-size: 10px;">VÉ XEM PHIM · GHẾ @item.TenGhe</span>
                                                         }
                                                         else
                                                         {
-                                                            <span class="badge bg-info text-dark mt-1" style="font-size: 10px;">F&B COMBO</span>
+                                                            <span class="badge bg-info text-dark mt-1" style="font-size: 10px;">F&amp;B COMBO</span>
                                                         }
                                                     </div>
                                                 </div>
                                             </td>
                                             <td>@item.DonGia.ToString("N0") đ</td>
-                                            <td style="text-align: center;">
-                                                @if (item.LoaiItem == "VE")
-                                                {
-                                                    <span class="fw-bold">1</span>
-                                                }
-                                                else
-                                                {
-                                                    <form action="/GioHang/CapNhatSoLuong" method="post" class="d-inline-flex align-items-center gap-1">
-                                                        <input type="hidden" name="maItem" value="@item.MaItem" />
-                                                        <input type="number" name="soLuong" value="@item.SoLuong" min="1" max="99" class="qty-input" />
-                                                        <button type="submit" class="btn-update-qty" title="Lưu số lượng">
-                                                            <i class="bi bi-check-lg"></i>
-                                                        </button>
-                                                    </form>
-                                                }
-                                            </td>
+                                            @if (coBapNuocTrongGio)
+                                            {
+                                                <td style="text-align: center;">
+                                                    @if (laVe)
+                                                    {
+                                                        <span class="badge bg-secondary bg-opacity-50 text-light" title="Mỗi ghế chỉ đặt được 1 lần">1 ghế</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <form action="/GioHang/CapNhatSoLuong" method="post" class="d-inline-flex align-items-center gap-1">
+                                                            <input type="hidden" name="maItem" value="@item.MaItem" />
+                                                            <input type="number" name="soLuong" value="@item.SoLuong" min="1" max="99" class="qty-input" />
+                                                            <button type="submit" class="btn-update-qty" title="Lưu số lượng">
+                                                                <i class="bi bi-check-lg"></i>
+                                                            </button>
+                                                        </form>
+                                                    }
+                                                </td>
+                                            }
                                             <td style="text-align: right;" class="fw-bold text-warning">
                                                 @item.ThanhTien.ToString("N0") đ
                                             </td>

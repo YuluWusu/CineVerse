@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 using System.Web.Mvc;
 using DoAn_QuanLyVeXemPhimTrucTiep.Filters;
@@ -223,9 +224,37 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             ViewBag.MaRap = MaRap;
             ViewBag.MaNhanVien = MaNhanVien;
 
+            // Danh sách đơn hàng gần đây để nhân viên tra cứu / test nhanh không cần webcam
+            var donGanDay = db.DONHANGs
+                .Include(d => d.LICHCHIEU.PHIM)
+                .Include(d => d.LICHCHIEU.KHUNGGIO)
+                .Include(d => d.VEs.Select(v => v.GHE))
+                .Where(d => d.TRANGTHAI != "DaHuy")
+                .OrderByDescending(d => d.NGAYDAT)
+                .Take(10)
+                .ToList();
+            ViewBag.DonGanDay = donGanDay;
+
             // Lấy danh sách vé gần đây nếu có tìm kiếm
             var danhSachTimKiem = staffService.TimVe(tuKhoa);
             return View(danhSachTimKiem);
+        }
+
+        // AJAX POST: Thu tiền tại quầy cho đơn khách đặt giữ chỗ trả tại quầy
+        [HttpPost]
+        public ActionResult ThuTienTaiQuay(string maDonHang)
+        {
+            if (string.IsNullOrWhiteSpace(maDonHang))
+            {
+                return Json(new { success = false, message = "Mã đơn hàng không hợp lệ." });
+            }
+
+            bool ok = bookingService.UpdatePaymentStatus(maDonHang.Trim(), "DaThanhToan", "POS-PAY-" + DateTime.Now.ToString("HHmmss"), "TaiQuay");
+            if (ok)
+            {
+                return Json(new { success = true, message = "Đã thu tiền tại quầy thành công! Vé đã sẵn sàng để Check-in." });
+            }
+            return Json(new { success = false, message = "Không thể cập nhật thanh toán cho đơn hàng này." });
         }
 
         // AJAX POST: Quét mã QR hoặc nhập mã vé Check-in

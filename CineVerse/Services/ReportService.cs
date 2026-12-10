@@ -78,7 +78,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public decimal GetTotalRevenue()
         {
-            return db.DONHANGs.Where(d => d.TRANGTHAI == "DaThanhToan").Sum(d => (decimal?)d.TONGTIEN) ?? 0;
+            return db.DONHANGs
+                .Where(d => d.TRANGTHAI == "DaThanhToan" || d.TRANGTHAITHANHTOAN == "DaThanhToan")
+                .Sum(d => (decimal?)d.TONGTIEN) ?? 0;
         }
 
         public int GetTotalTickets()

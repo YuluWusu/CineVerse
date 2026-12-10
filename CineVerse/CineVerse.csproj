@@ -173,6 +173,7 @@
     <Compile Include="Models\DANHGIA.cs">
       <DependentUpon>QL_RapPhim.tt</DependentUpon>
     </Compile>
+    <Compile Include="Services\CartPersistenceService.cs" />
     <Compile Include="Services\FnBService.cs" />
     <Compile Include="Services\PasswordResetService.cs" />
     <Compile Include="Services\SeatHoldService.cs" />
