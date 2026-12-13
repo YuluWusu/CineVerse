@@ -255,7 +255,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             var gheDuocChon = seatService.GetSeatsByIds(listMaGhe.ToList());
 
             decimal phuTroi = lichChieu.GIATVE_PHUTROI ?? 0m;
-            decimal tongTienVe = gheDuocChon.Sum(g => (g.LOAIGHE.GIATVE) + phuTroi);
+            decimal tongTienVe = gheDuocChon.Sum(g => (g.LOAIGHE != null ? g.LOAIGHE.GIATVE : 0m) + phuTroi);
 
             // Lấy danh sách sản phẩm bắp nước đang mở bán
             var danhSachBapNuoc = _fnBService.GetAll(onlyActive: true);
@@ -355,9 +355,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     tongTienBapNuoc += subTotal;
                     selectedFnBList.Add(new FnBPriceItem
                     {
-                        MaSanPham = product.MA_SANPHAM.Trim(),
-                        TenSanPham = product.TEN_SANPHAM.Trim(),
-                        PhanLoai = product.PHANLOAI.Trim(),
+                        MaSanPham = product.MA_SANPHAM != null ? product.MA_SANPHAM.Trim() : "",
+                        TenSanPham = product.TEN_SANPHAM != null ? product.TEN_SANPHAM.Trim() : "Sản phẩm",
+                        PhanLoai = product.PHANLOAI != null ? product.PHANLOAI.Trim() : "Khác",
                         SoLuong = item.Value,
                         DonGia = product.GIABAN,
                         ThanhTien = subTotal
@@ -366,12 +366,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             decimal phuTroi = lichChieu.GIATVE_PHUTROI ?? 0m;
-            decimal tongTienVe = gheDuocChon.Sum(g => (g.LOAIGHE.GIATVE) + phuTroi);
+            decimal tongTienVe = gheDuocChon.Sum(g => (g.LOAIGHE != null ? g.LOAIGHE.GIATVE : 0m) + phuTroi);
 
             KHACHHANG khachHang = null;
-            if (Session["KhachHang"] != null)
+            var sessionKh = Session["KhachHang"] as KHACHHANG;
+            if (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
-                var sessionKh = Session["KhachHang"] as KHACHHANG;
                 khachHang = bookingService.GetCustomerById(sessionKh.MA_KHACHHANG);
             }
 
@@ -408,6 +408,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             string maCodeKhuyenMai, string maKmId,
             string paymentMethod = "VNPay")
         {
+            if (string.IsNullOrWhiteSpace(maLichChieu) || string.IsNullOrWhiteSpace(selectedSeats))
+            {
+                TempData["Loi"] = "Vui lòng chọn suất chiếu và ghế ngồi trước khi thanh toán.";
+                return RedirectToAction("DanhSachPhim", "Movies");
+            }
+
             var lichChieu = scheduleService.GetScheduleById(maLichChieu);
             if (lichChieu == null) return HttpNotFound();
 
@@ -420,19 +426,19 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             KHACHHANG khachHang = null;
-            if (Session["KhachHang"] != null)
+            var sessionKh = Session["KhachHang"] as KHACHHANG;
+            if (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
-                var sessionKh = Session["KhachHang"] as KHACHHANG;
                 khachHang = bookingService.GetCustomerById(sessionKh.MA_KHACHHANG);
-            }
-
-            if (khachHang == null)
-            {
-                khachHang = bookingService.GetOrCreateCustomer(hoTen, soDienThoai, Email);
             }
 
             string[] listMaGhe = selectedSeats.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             var gheList = seatService.GetSeatsByIds(listMaGhe.ToList());
+            if (!gheList.Any())
+            {
+                TempData["Loi"] = "Danh sách ghế không hợp lệ. Vui lòng chọn lại ghế.";
+                return RedirectToAction("ChonGhe", new { maLichChieu = maLichChieu });
+            }
 
             // Xử lý khuyến mãi
             KHUYENMAI khuyenMai = bookingService.ValidatePromotion(maKmId);
@@ -517,7 +523,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             else
             {
                 // Thanh toán tại quầy
-                EmailService.SendTicketConfirmationBackground(donHang);
+                EmailService.SendTicketConfirmationBackground(donHang, Email);
                 TempData["ThongBao"] = "Đặt vé giữ chỗ thành công! Vui lòng thanh toán và nhận vé tại quầy trước giờ chiếu 15 phút.";
                 return RedirectToAction("ETicket", "Payment", new { maDonHang = donHang.MA_DONHANG.Trim() });
             }
@@ -536,12 +542,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [DoAn_QuanLyVeXemPhimTrucTiep.Filters.CustomerAuthorize]
         public ActionResult LichSuVe()
         {
-            if (Session["KhachHang"] == null)
+            var sessionKh = Session["KhachHang"] as KHACHHANG;
+            if (sessionKh == null || string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
                 return RedirectToAction("DangNhap", "Account");
             }
 
-            var sessionKh = Session["KhachHang"] as KHACHHANG;
             var veList = bookingService.GetBookingHistory(sessionKh.MA_KHACHHANG);
 
             return View(veList);
