@@ -1050,8 +1050,8 @@ Vé điện tử đã phát hành được tích lũy điểm thưởng thành v
                                         @foreach (var lc in cinemaGroup)
                                         {
                                             <a href="/Booking/ChonGhe?maLichChieu=@lc.MA_LICHCHIEU.Trim()" class="showtime-btn">
-                                                <span class="showtime-time">@lc.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm")</span>
-                                                <span class="showtime-type">@lc.PHONGCHIEU.TEN_PHONG</span>
+                                                <span class="showtime-time">@(lc.KHUNGGIO != null ? lc.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "--:--")</span>
+                                                <span class="showtime-type">@(lc.PHONGCHIEU != null ? lc.PHONGCHIEU.TEN_PHONG : "")</span>
                                                 @if(lc.GIATVE_PHUTROI > 0)
                                                 {
                                                     <span class="showtime-type" style="color:var(--accent);">+@String.Format("{0:0,0}", lc.GIATVE_PHUTROI)đ</span>
@@ -1228,7 +1228,7 @@ Vé điện tử đã phát hành được tích lũy điểm thưởng thành v
                     {
                         foreach (var dg in danhGias)
                         {
-                            string tenKhach = dg.KHACHHANG.TAIKHOAN.HOTEN ?? "Khan gia CineVerse";
+                            string tenKhach = (dg.KHACHHANG != null && dg.KHACHHANG.TAIKHOAN != null && !string.IsNullOrEmpty(dg.KHACHHANG.TAIKHOAN.HOTEN)) ? dg.KHACHHANG.TAIKHOAN.HOTEN : "Khan gia CineVerse";
                             string initial = !string.IsNullOrWhiteSpace(tenKhach) ? tenKhach.Substring(0, 1).ToUpper() : "K";
                             <div class="review-item-card">
                                 <div class="d-flex justify-content-between align-items-start mb-2">
