@@ -58,12 +58,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         /// </summary>
         public void CleanupExpired()
         {
-            var now = DateTime.Now;
-            foreach (var kvp in _holds)
+            lock (_lockObj)
             {
-                if (kvp.Value.ExpireAt <= now)
+                var now = DateTime.Now;
+                foreach (var kvp in _holds)
                 {
-                    _holds.TryRemove(kvp.Key, out _);
+                    if (kvp.Value.ExpireAt <= now)
+                    {
+                        _holds.TryRemove(kvp.Key, out _);
+                    }
                 }
             }
         }
@@ -177,24 +180,27 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             maLichChieu = maLichChieu.Trim().ToUpper();
             currentHolderId = currentHolderId?.Trim() ?? string.Empty;
 
-            CleanupExpired();
-
-            var holdsForShow = _holds.Values.Where(h => h.MaLichChieu == maLichChieu && !h.IsExpired).ToList();
-
-            foreach (var hold in holdsForShow)
+            lock (_lockObj)
             {
-                if (!string.IsNullOrEmpty(currentHolderId) &&
-                    string.Equals(hold.HolderId, currentHolderId, StringComparison.OrdinalIgnoreCase))
+                CleanupExpired();
+
+                var holdsForShow = _holds.Values.Where(h => h.MaLichChieu == maLichChieu && !h.IsExpired).ToList();
+
+                foreach (var hold in holdsForShow)
                 {
-                    myHeldSeats.Add(hold.MaGhe);
-                    if (hold.RemainingSeconds > myRemainingSeconds)
+                    if (!string.IsNullOrEmpty(currentHolderId) &&
+                        string.Equals(hold.HolderId, currentHolderId, StringComparison.OrdinalIgnoreCase))
                     {
-                        myRemainingSeconds = hold.RemainingSeconds;
+                        myHeldSeats.Add(hold.MaGhe);
+                        if (hold.RemainingSeconds > myRemainingSeconds)
+                        {
+                            myRemainingSeconds = hold.RemainingSeconds;
+                        }
                     }
-                }
-                else
-                {
-                    otherHeldSeats.Add(hold.MaGhe);
+                    else
+                    {
+                        otherHeldSeats.Add(hold.MaGhe);
+                    }
                 }
             }
         }
@@ -210,17 +216,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             maLichChieu = maLichChieu.Trim().ToUpper();
             holderId = holderId.Trim();
 
-            CleanupExpired();
+            lock (_lockObj)
+            {
+                CleanupExpired();
 
-            var maxRemaining = _holds.Values
-                .Where(h => h.MaLichChieu == maLichChieu &&
-                            string.Equals(h.HolderId, holderId, StringComparison.OrdinalIgnoreCase) &&
-                            !h.IsExpired)
-                .Select(h => h.RemainingSeconds)
-                .DefaultIfEmpty(0)
-                .Max();
+                var maxRemaining = _holds.Values
+                    .Where(h => h.MaLichChieu == maLichChieu &&
+                                string.Equals(h.HolderId, holderId, StringComparison.OrdinalIgnoreCase) &&
+                                !h.IsExpired)
+                    .Select(h => h.RemainingSeconds)
+                    .DefaultIfEmpty(0)
+                    .Max();
 
-            return maxRemaining;
+                return maxRemaining;
+            }
         }
 
         /// <summary>
@@ -234,14 +243,17 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             maLichChieu = maLichChieu.Trim().ToUpper();
             holderId = holderId.Trim();
 
-            var keysToRemove = _holds.Where(kvp => kvp.Value.MaLichChieu == maLichChieu &&
-                                                   string.Equals(kvp.Value.HolderId, holderId, StringComparison.OrdinalIgnoreCase))
-                                     .Select(kvp => kvp.Key)
-                                     .ToList();
-
-            foreach (var k in keysToRemove)
+            lock (_lockObj)
             {
-                _holds.TryRemove(k, out _);
+                var keysToRemove = _holds.Where(kvp => kvp.Value.MaLichChieu == maLichChieu &&
+                                                       string.Equals(kvp.Value.HolderId, holderId, StringComparison.OrdinalIgnoreCase))
+                                         .Select(kvp => kvp.Key)
+                                         .ToList();
+
+                foreach (var k in keysToRemove)
+                {
+                    _holds.TryRemove(k, out _);
+                }
             }
         }
 
@@ -329,7 +341,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 if (coupleSeatsInRow.Any())
                 {
                     var selectedCouples = coupleSeatsInRow
-                        .Where(g => selectedSet.Contains(g.MA_GHE.Trim().ToUpper()))
+                        .Where(g => !string.IsNullOrEmpty(g.MA_GHE) && selectedSet.Contains(g.MA_GHE.Trim().ToUpper()))
                         .OrderBy(g => g.SO_COT)
                         .ToList();
 
@@ -347,7 +359,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                         bool isAdjacentPair = (second.SO_COT == first.SO_COT + 1) && (first.SO_COT % 2 == 1) && !aisleAfterCols.Contains(first.SO_COT);
                         if (!isAdjacentPair)
                         {
-                            warningMessage = $"Ghế đôi {first.SOGHE.Trim()} và {second.SOGHE.Trim()} không thuộc cùng một cặp Sweetbox liền kề. Vui lòng chọn đúng cặp ghế đôi cạnh nhau.";
+                            string firstName = !string.IsNullOrEmpty(first.SOGHE) ? first.SOGHE.Trim() : (first.MA_GHE ?? "").Trim();
+                            string secondName = !string.IsNullOrEmpty(second.SOGHE) ? second.SOGHE.Trim() : (second.MA_GHE ?? "").Trim();
+                            warningMessage = $"Ghế đôi {firstName} và {secondName} không thuộc cùng một cặp Sweetbox liền kề. Vui lòng chọn đúng cặp ghế đôi cạnh nhau.";
                             return false;
                         }
                     }
@@ -389,7 +403,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                             }
                             if (!crossedAisle)
                             {
-                                string tenGhe = rowSeats[i].SOGHE.Trim();
+                                string tenGhe = !string.IsNullOrEmpty(rowSeats[i].SOGHE) ? rowSeats[i].SOGHE.Trim() : midCode;
                                 warningMessage = $"Các ghế chọn trên cùng một hàng phải nằm liền kề cạnh nhau (đang bỏ trống ghế {tenGhe} ở giữa). Vui lòng chọn các ghế sát nhau.";
                                 return false;
                             }
@@ -431,7 +445,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     // Chỉ bắt lỗi ghế mồ côi đầu khối nếu CHÍNH NGƯỜI DÙNG chọn ghế sát cạnh nó (index 1)
                     if (!isOccupied[0] && isUser[1])
                     {
-                        string tenGhe = block[0].SOGHE.Trim();
+                        string tenGhe = !string.IsNullOrEmpty(block[0].SOGHE) ? block[0].SOGHE.Trim() : (block[0].MA_GHE ?? "").Trim();
                         warningMessage = $"Không thể để trống duy nhất 1 ghế sát rìa/lối đi ({tenGhe}). Vui lòng chọn thêm ghế {tenGhe} hoặc dịch vị trí sang cạnh đó.";
                         return false;
                     }
@@ -439,7 +453,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     // Chỉ bắt lỗi ghế mồ côi cuối khối nếu CHÍNH NGƯỜI DÙNG chọn ghế sát cạnh nó (index n-2)
                     if (!isOccupied[n - 1] && isUser[n - 2])
                     {
-                        string tenGhe = block[n - 1].SOGHE.Trim();
+                        string tenGhe = !string.IsNullOrEmpty(block[n - 1].SOGHE) ? block[n - 1].SOGHE.Trim() : (block[n - 1].MA_GHE ?? "").Trim();
                         warningMessage = $"Không thể để trống duy nhất 1 ghế sát rìa/lối đi ({tenGhe}). Vui lòng chọn thêm ghế {tenGhe} hoặc dịch vị trí sang cạnh đó.";
                         return false;
                     }
@@ -449,7 +463,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     {
                         if (!isOccupied[i] && isOccupied[i - 1] && isOccupied[i + 1] && (isUser[i - 1] || isUser[i + 1]))
                         {
-                            string tenGhe = block[i].SOGHE.Trim();
+                            string tenGhe = !string.IsNullOrEmpty(block[i].SOGHE) ? block[i].SOGHE.Trim() : (block[i].MA_GHE ?? "").Trim();
                             warningMessage = $"Không thể để trống duy nhất 1 ghế lẻ ({tenGhe}) ở giữa. Vui lòng chọn ghế liền kề hoặc cách ít nhất 2 ghế trống.";
                             return false;
                         }
