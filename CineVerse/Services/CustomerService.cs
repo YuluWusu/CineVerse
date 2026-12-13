@@ -51,13 +51,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             if (kh != null && kh.TAIKHOAN != null)
             {
                 string vtTrim = vaiTro.Trim();
-                var roleObj = db.VAITROes.FirstOrDefault(r => r.MA_VAITRO.Trim() == vtTrim || r.TEN_VAITRO.Trim() == vtTrim);
+                var roleObj = db.VAITROes.ToList().FirstOrDefault(r =>
+                    (r.MA_VAITRO != null && r.MA_VAITRO.Trim().Equals(vtTrim, StringComparison.OrdinalIgnoreCase)) ||
+                    (r.TEN_VAITRO != null && r.TEN_VAITRO.Trim().Equals(vtTrim, StringComparison.OrdinalIgnoreCase)));
                 if (roleObj == null)
                 {
+                    string normalizedId = vtTrim.ToUpperInvariant();
                     roleObj = new VAITRO
                     {
-                        MA_VAITRO = vtTrim,
-                        TEN_VAITRO = vtTrim
+                        MA_VAITRO = normalizedId.Length > 20 ? normalizedId.Substring(0, 20) : normalizedId,
+                        TEN_VAITRO = vtTrim.Length > 50 ? vtTrim.Substring(0, 50) : vtTrim
                     };
                     db.VAITROes.Add(roleObj);
                 }
