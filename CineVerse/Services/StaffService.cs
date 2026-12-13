@@ -843,10 +843,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
 
             // Thêm chi tiết bắp nước
-            foreach (var ct in chiTietBapNuocList)
+            if (chiTietBapNuocList.Any())
             {
-                ct.MA_DONHANG = maDonHang;
-                db.CHITIET_BAPNUOC.Add(ct);
+                int soChiTiet = LaySoLonNhat(db.CHITIET_BAPNUOC.Select(c => c.MA_CHITIET).ToList(), "CTB");
+                foreach (var ct in chiTietBapNuocList)
+                {
+                    soChiTiet++;
+                    ct.MA_CHITIET = "CTB" + soChiTiet.ToString("D7");
+                    ct.MA_DONHANG = maDonHang;
+                    db.CHITIET_BAPNUOC.Add(ct);
+                }
             }
 
             // Cập nhật khuyến mãi
