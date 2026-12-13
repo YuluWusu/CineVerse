@@ -211,7 +211,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             ViewBag.Amount = amount;
             ViewBag.RemainingSeconds = remainingSeconds;
 
-            return View(donHang);
+            return View("VietQR", donHang);
         }
 
         /// <summary>
