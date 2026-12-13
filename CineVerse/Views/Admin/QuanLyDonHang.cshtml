@@ -222,7 +222,7 @@
                                                     {
                                                         foreach (var v in item.VEs)
                                                         {
-                                                            <li>Mã vé: <code class="text-white">@v.MA_VE</code> - Ghế: <strong class="text-white">@(v.GHE.SOGHE ?? v.MA_GHE)</strong> - Giá: <span class="text-warning">@v.DONGIA.ToString("N0") đ</span> (@v.TRANGTHAI)</li>
+                                                            <li>Mã vé: <code class="text-white">@v.MA_VE</code> - Ghế: <strong class="text-white">@(v.GHE != null && !string.IsNullOrEmpty(v.GHE.SOGHE) ? v.GHE.SOGHE : v.MA_GHE)</strong> - Giá: <span class="text-warning">@v.DONGIA.ToString("N0") đ</span> (@v.TRANGTHAI)</li>
                                                         }
                                                     }
                                                     else
@@ -238,7 +238,7 @@
                                                     {
                                                         foreach (var cb in item.CHITIET_BAPNUOC)
                                                         {
-                                                            <li><strong class="text-white">@cb.SOLUONG x @(cb.BAPNUOC.TEN_SANPHAM ?? cb.MA_SANPHAM)</strong> - Đơn giá: @cb.DONGIA.ToString("N0") đ = <span class="text-info">@cb.THANHTIEN.ToString("N0") đ</span></li>
+                                                            <li><strong class="text-white">@cb.SOLUONG x @(cb.BAPNUOC != null && !string.IsNullOrEmpty(cb.BAPNUOC.TEN_SANPHAM) ? cb.BAPNUOC.TEN_SANPHAM : cb.MA_SANPHAM)</strong> - Đơn giá: @cb.DONGIA.ToString("N0") đ = <span class="text-info">@cb.THANHTIEN.ToString("N0") đ</span></li>
                                                         }
                                                     }
                                                     else
