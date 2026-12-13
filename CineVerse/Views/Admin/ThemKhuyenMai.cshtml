@@ -27,7 +27,7 @@
             <div class="row g-3 mb-3">
                 <div class="col-12">
                     <label class="form-label">Tên Khuyến Mãi <span class="text-danger">*</span></label>
-                    <input type="text" name="TEN_KM" class="form-control admin-input"
+                    <input type="text" name="TEN_KM" value="@Request.Form["TEN_KM"]" class="form-control admin-input"
                            placeholder="VD: Giảm 20% cuối tuần" required maxlength="100" />
                 </div>
             </div>
@@ -35,7 +35,7 @@
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <label class="form-label">Mã Code <span class="text-danger">*</span></label>
-                    <input type="text" name="MA_CODE" class="form-control admin-input"
+                    <input type="text" name="MA_CODE" value="@Request.Form["MA_CODE"]" class="form-control admin-input"
                            placeholder="VD: WEEKEND20" required maxlength="20"
                            style="text-transform:uppercase; font-weight:700; letter-spacing:.1em;" />
                     <div class="form-text text-white">Mã tự động chuyển thành chữ hoa</div>
@@ -43,7 +43,7 @@
                 <div class="col-md-6">
                     <label class="form-label">Giảm Giá (%) <span class="text-danger">*</span></label>
                     <div class="input-group">
-                        <input type="number" name="GIAMGIA_PHANTRAM" class="form-control admin-input"
+                        <input type="number" name="GIAMGIA_PHANTRAM" value="@Request.Form["GIAMGIA_PHANTRAM"]" class="form-control admin-input"
                                min="1" max="100" placeholder="VD: 20" required />
                         <span class="input-group-text bg-dark text-white border-secondary">%</span>
                     </div>
@@ -53,13 +53,13 @@
             <div class="row g-3 mb-3">
                 <div class="col-md-6">
                     <label class="form-label">Giảm Tối Đa (đ)</label>
-                    <input type="number" name="GIAMGIA_TOIDA" class="form-control admin-input"
+                    <input type="number" name="GIAMGIA_TOIDA" value="@Request.Form["GIAMGIA_TOIDA"]" class="form-control admin-input"
                            min="0" step="1000" placeholder="Để trống = không giới hạn" />
                     <div class="form-text text-white">Số tiền giảm tối đa mỗi đơn hàng</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Số Lượt Tối Đa</label>
-                    <input type="number" name="SO_LUOT_TOIDA" class="form-control admin-input"
+                    <input type="number" name="SO_LUOT_TOIDA" value="@Request.Form["SO_LUOT_TOIDA"]" class="form-control admin-input"
                            min="1" placeholder="Để trống = không giới hạn" />
                     <div class="form-text text-white">Tổng số lần mã có thể được dùng</div>
                 </div>
@@ -69,27 +69,27 @@
                 <div class="col-md-6">
                     <label class="form-label">Ngày Bắt Đầu <span class="text-danger">*</span></label>
                     <input type="datetime-local" name="NGAYBATDAU" class="form-control admin-input" required
-                           value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                           value="@(Request.Form["NGAYBATDAU"] ?? DateTime.Now.ToString("yyyy-MM-ddTHH:mm"))" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Ngày Kết Thúc <span class="text-danger">*</span></label>
                     <input type="datetime-local" name="NGAYKETTHUC" class="form-control admin-input" required
-                           value="@DateTime.Now.AddMonths(1).ToString("yyyy-MM-ddTHH:mm")" />
+                           value="@(Request.Form["NGAYKETTHUC"] ?? DateTime.Now.AddMonths(1).ToString("yyyy-MM-ddTHH:mm"))" />
                 </div>
             </div>
 
             <div class="mb-3">
                 <label class="form-label">Trạng Thái</label>
                 <select name="TRANGTHAI" class="form-select admin-input">
-                    <option value="HoatDong">Hoạt động</option>
-                    <option value="TamDung">Tạm dừng</option>
+                    <option value="HoatDong" @(Request.Form["TRANGTHAI"] == "HoatDong" ? "selected" : "")>Hoạt động</option>
+                    <option value="TamDung" @(Request.Form["TRANGTHAI"] == "TamDung" ? "selected" : "")>Tạm dừng</option>
                 </select>
             </div>
 
             <div class="mb-4">
                 <label class="form-label">Mô Tả</label>
                 <textarea name="MOTA" class="form-control admin-input" rows="2"
-                          placeholder="Mô tả ngắn về chương trình khuyến mãi..." maxlength="200"></textarea>
+                          placeholder="Mô tả ngắn về chương trình khuyến mãi..." maxlength="200">@Request.Form["MOTA"]</textarea>
             </div>
 
             <div class="d-flex gap-2">

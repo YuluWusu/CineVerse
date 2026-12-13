@@ -797,6 +797,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             decimal tienGiam = gia.Item2;
             decimal tongTien = gia.Item3 + tienBapNuoc;
             if (tongTien < 0) tongTien = 0;
+            if (tienKhachDua.HasValue && (tienKhachDua.Value < 0 || decimal.Truncate(tienKhachDua.Value) != tienKhachDua.Value))
+                throw new LoiNghiepVuException("Số tiền khách đưa phải là số nguyên không âm.");
+            if ((string.IsNullOrEmpty(phuongThucThanhToan) || phuongThucThanhToan.Trim() == "TienMat") &&
+                (!tienKhachDua.HasValue || tienKhachDua.Value < tongTien))
+                throw new LoiNghiepVuException("Số tiền khách đưa chưa đủ thanh toán.");
 
             int soDonHang = LaySoLonNhat(db.DONHANGs.Select(d => d.MA_DONHANG).ToList(), "DH") + 1;
             string maDonHang = "DH" + soDonHang.ToString("D3");
@@ -843,8 +848,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
 
             // Thêm chi tiết bắp nước
+            int soChiTiet = LaySoLonNhat(db.CHITIET_BAPNUOC.Select(c => c.MA_CHITIET).ToList(), "CTB");
             foreach (var ct in chiTietBapNuocList)
             {
+                ct.MA_CHITIET = "CTB" + (++soChiTiet).ToString("D7");
                 ct.MA_DONHANG = maDonHang;
                 db.CHITIET_BAPNUOC.Add(ct);
             }

@@ -19,6 +19,8 @@ GO
 USE QL_VEPHIM;
 GO
 
+
+
 /* ============================================================================
    1. CÁC BẢNG DANH MỤC ĐỘC LẬP & NHÂN VIÊN, ĐỒ ĂN
    ============================================================================ */
@@ -115,6 +117,8 @@ CREATE TABLE PHIM (
     CHIPHI_NHAP     DECIMAL(14,0) NOT NULL DEFAULT 0
 );
 GO
+
+select * from PHIM
 
 CREATE TABLE NHANVIEN (
     MA_NHANVIEN     NCHAR(5) PRIMARY KEY,

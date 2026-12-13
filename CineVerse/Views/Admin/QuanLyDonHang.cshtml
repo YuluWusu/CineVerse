@@ -180,10 +180,14 @@
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="maDonHang" value="@item.MA_DONHANG" />
                                         <select name="trangThaiThanhToan" class="adm-select" style="font-size: 11.5px; padding: 4px 8px; width: 135px;" onchange="this.form.submit()">
-                                            <option value="DaThanhToan" @(item.TRANGTHAITHANHTOAN == "DaThanhToan" ? "selected" : "")>✔ Đã thanh toán</option>
-                                            <option value="ChuaThanhToan" @(item.TRANGTHAITHANHTOAN == "ChuaThanhToan" ? "selected" : "")>⏳ Chưa thanh toán</option>
+                                            @if (string.IsNullOrWhiteSpace(item.TRANGTHAITHANHTOAN) && item.TRANGTHAI != "DaThanhToan" && item.TRANGTHAI != "ChoThanhToan" && item.TRANGTHAI != "DaHuy")
+                                            {
+                                                <option value="" selected disabled>Chưa rõ trạng thái</option>
+                                            }
+                                            <option value="DaThanhToan" @((item.TRANGTHAITHANHTOAN == "DaThanhToan" || (string.IsNullOrEmpty(item.TRANGTHAITHANHTOAN) && item.TRANGTHAI == "DaThanhToan")) ? "selected" : "")>✔ Đã thanh toán</option>
+                                            <option value="ChuaThanhToan" @((item.TRANGTHAITHANHTOAN == "ChuaThanhToan" || (string.IsNullOrEmpty(item.TRANGTHAITHANHTOAN) && item.TRANGTHAI == "ChoThanhToan")) ? "selected" : "")>⏳ Chưa thanh toán</option>
                                             <option value="ChoXacNhan" @(item.TRANGTHAITHANHTOAN == "ChoXacNhan" ? "selected" : "")>⌛ Chờ xác nhận</option>
-                                            <option value="DaHuy" @(item.TRANGTHAITHANHTOAN == "DaHuy" ? "selected" : "")>✖ Đã hủy</option>
+                                            <option value="DaHuy" @((item.TRANGTHAITHANHTOAN == "DaHuy" || (string.IsNullOrEmpty(item.TRANGTHAITHANHTOAN) && item.TRANGTHAI == "DaHuy")) ? "selected" : "")>✖ Đã hủy</option>
                                         </select>
                                     </form>
                                 </td>
@@ -193,8 +197,8 @@
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="maDonHang" value="@item.MA_DONHANG" />
                                         <select name="trangThaiSoatVe" class="adm-select" style="font-size: 11.5px; padding: 4px 8px; width: 135px;" onchange="this.form.submit()">
-                                            <option value="ChuaSoatVe" @(item.TRANGTHAISOATVE == "ChuaSoatVe" || string.IsNullOrEmpty(item.TRANGTHAISOATVE) ? "selected" : "")>Chưa soát vé</option>
-                                            <option value="DaSoatVe" @(item.TRANGTHAISOATVE == "DaSoatVe" ? "selected" : "")>✔ Đã soát vé</option>
+                                            <option value="ChuaSoatVe" @(!string.Equals((item.TRANGTHAISOATVE ?? "").Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase) ? "selected" : "")>Chưa soát vé</option>
+                                            <option value="DaSoatVe" @(string.Equals((item.TRANGTHAISOATVE ?? "").Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase) ? "selected" : "")>✔ Đã soát vé</option>
                                         </select>
                                     </form>
                                     @if (item.THOIGIANCHECKIN.HasValue)

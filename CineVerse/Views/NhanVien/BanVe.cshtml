@@ -705,7 +705,7 @@
                 <div id="cashBox">
                     <div class="input-group input-group-sm mb-1">
                         <span class="input-group-text bg-dark text-muted border-secondary">Khách đưa:</span>
-                        <input type="number" class="form-control bg-dark text-white border-secondary text-end font-monospace" id="txtCashGiven" placeholder="0" oninput="calcChangeDue()" />
+                        <input type="number" class="form-control bg-dark text-white border-secondary text-end font-monospace" id="txtCashGiven" min="0" step="1" placeholder="0" oninput="calcChangeDue()" />
                         <span class="input-group-text bg-dark text-muted border-secondary">đ</span>
                     </div>
 
@@ -1174,7 +1174,18 @@
         var newName = document.getElementById('txtNewCustName') ? document.getElementById('txtNewCustName').value.trim() : '';
         var custNameToSend = isWalkIn ? 'Khách vãng lai' : (foundCustomerName || newName || '');
         var payMethod = document.querySelector('input[name="posPayMethod"]:checked').value;
-        var cashGiven = parseFloat(document.getElementById('txtCashGiven').value) || grandTotal;
+        var cashInput = document.getElementById('txtCashGiven');
+        var cashGiven = cashInput.value === '' ? null : Number(cashInput.value);
+        if (payMethod === 'TienMat' && (cashGiven === null || !Number.isFinite(cashGiven) || cashGiven < 0 || !Number.isInteger(cashGiven))) {
+            alert('Vui lòng nhập số tiền khách đưa là số nguyên không âm.');
+            cashInput.focus();
+            return;
+        }
+        if (payMethod === 'TienMat' && cashGiven < grandTotal) {
+            alert('Số tiền khách đưa chưa đủ thanh toán.');
+            cashInput.focus();
+            return;
+        }
 
         // Chuẩn bị danh sách F&B dạng dictionary { maSp: qty }
         var fnbPayload = {};

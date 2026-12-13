@@ -136,6 +136,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 ModelState.AddModelError("THOILUONG",
                     "Thời lượng phim phải lớn hơn 0 phút.");
 
+            if (!phim.NGAYKHOICHIEU.HasValue) ModelState.AddModelError("NGAYKHOICHIEU", "Vui lòng chọn ngày khởi chiếu.");
+            if (string.IsNullOrWhiteSpace(phim.DAO_DIEN)) ModelState.AddModelError("DAO_DIEN", "Vui lòng nhập đạo diễn.");
+            if (string.IsNullOrWhiteSpace(phim.DIEN_VIEN)) ModelState.AddModelError("DIEN_VIEN", "Vui lòng nhập diễn viên.");
+            if (string.IsNullOrWhiteSpace(phim.MOTA)) ModelState.AddModelError("MOTA", "Vui lòng nhập mô tả phim.");
+            if (fileUpload == null || fileUpload.ContentLength == 0) ModelState.AddModelError("fileUpload", "Vui lòng chọn ảnh poster.");
+            var validGenreIds = movieService.GetAllGenres().Select(g => g.MA_THELOAI.Trim()).ToList();
+            if (selectedTheLoais == null || selectedTheLoais.Length == 0 || selectedTheLoais.Any(id => string.IsNullOrWhiteSpace(id) || !validGenreIds.Contains(id.Trim())))
+                ModelState.AddModelError("selectedTheLoais", "Vui lòng chọn ít nhất một thể loại hợp lệ.");
             var validAges = new[] { "P", "T13", "T16", "T18" };
 
             if (string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) ||
@@ -637,6 +645,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         // ========================= QUẢN LÝ ĐƠN HÀNG (TIÊU CHÍ BAREM 0.5đ) =========================
+        private static string NormalizeOrderSearch(string value)
+        {
+            var text = (value ?? "").Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+            return new string(text.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                .Select(c => c == 'đ' ? 'd' : c).ToArray()).Normalize(System.Text.NormalizationForm.FormC);
+        }
         public ActionResult QuanLyDonHang(string search, string trangThaiThanhToan, string trangThaiSoatVe)
         {
             ViewBag.Title = "Quản lý Đơn hàng";
@@ -656,25 +670,35 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     .Include(d => d.CHITIET_BAPNUOC.Select(c => c.BAPNUOC))
                     .AsQueryable();
 
-                if (!string.IsNullOrWhiteSpace(search))
-                {
-                    string kw = search.Trim();
-                    query = query.Where(d => d.MA_DONHANG.Contains(kw)
-                                          || (d.MACHECKIN != null && d.MACHECKIN.Contains(kw))
-                                          || (d.KHACHHANG != null && d.KHACHHANG.TAIKHOAN != null && (d.KHACHHANG.TAIKHOAN.HOTEN.Contains(kw) || d.KHACHHANG.TAIKHOAN.SDT.Contains(kw))));
-                }
-
                 if (!string.IsNullOrWhiteSpace(trangThaiThanhToan) && trangThaiThanhToan != "TatCa")
                 {
-                    query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan);
+                    if (trangThaiThanhToan == "DaThanhToan" || trangThaiThanhToan == "DaHuy")
+                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN == "") && d.TRANGTHAI == trangThaiThanhToan));
+                    else if (trangThaiThanhToan == "ChuaThanhToan")
+                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN == "") && d.TRANGTHAI == "ChoThanhToan"));
+                    else
+                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan);
                 }
 
                 if (!string.IsNullOrWhiteSpace(trangThaiSoatVe) && trangThaiSoatVe != "TatCa")
                 {
-                    query = query.Where(d => d.TRANGTHAISOATVE == trangThaiSoatVe);
+                    if (trangThaiSoatVe == "ChuaSoatVe")
+                        query = query.Where(d => d.TRANGTHAISOATVE == null || d.TRANGTHAISOATVE.Trim() != "DaSoatVe");
+                    else
+                        query = query.Where(d => d.TRANGTHAISOATVE != null && d.TRANGTHAISOATVE.Trim() == trangThaiSoatVe);
                 }
 
                 var list = query.OrderByDescending(d => d.NGAYDAT).ToList();
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    string keyword = NormalizeOrderSearch(search);
+                    list = list.Where(d => NormalizeOrderSearch(d.MA_DONHANG).Contains(keyword)
+                        || NormalizeOrderSearch(d.MACHECKIN).Contains(keyword)
+                        || NormalizeOrderSearch(d.KHACHHANG != null ? d.KHACHHANG.HOTEN : null).Contains(keyword)
+                        || NormalizeOrderSearch(d.KHACHHANG != null ? d.KHACHHANG.SDT : null).Contains(keyword)).ToList();
+                }
                 return View(list);
             }
         }
@@ -891,8 +915,31 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult ThemKhuyenMai(KHUYENMAI km)
         {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = "Thông tin không hợp lệ. Vui lòng kiểm tra các trường số và ngày tháng.";
+                return View(km);
+            }
+            km.TEN_KM = (km.TEN_KM ?? "").Trim();
+            km.MA_CODE = (km.MA_CODE ?? "").Trim().ToUpperInvariant();
+            if (km.TEN_KM.Length > 100 || km.MA_CODE.Length > 20 || (km.MOTA != null && km.MOTA.Length > 200))
+            {
+                TempData["Error"] = "Tên tối đa 100 ký tự, mã tối đa 20 ký tự và mô tả tối đa 200 ký tự.";
+                return View(km);
+            }
+            if (km.NGAYBATDAU < new DateTime(1753, 1, 1) || km.NGAYKETTHUC < new DateTime(1753, 1, 1))
+            {
+                TempData["Error"] = "Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ.";
+                return View(km);
+            }
+            if (km.TRANGTHAI != "HoatDong" && km.TRANGTHAI != "TamDung")
+            {
+                TempData["Error"] = "Vui lòng chọn trạng thái hợp lệ.";
+                return View(km);
+            }
             if (string.IsNullOrWhiteSpace(km.TEN_KM) || string.IsNullOrWhiteSpace(km.MA_CODE))
             {
                 TempData["Error"] = "Vui lòng nhập đầy đủ tên và mã code khuyến mãi.";
