@@ -19,6 +19,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Filters
 
         public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
+            if (filterContext.ActionDescriptor.IsDefined(typeof(AllowAnonymousAttribute), true) ||
+                filterContext.ActionDescriptor.ControllerDescriptor.IsDefined(typeof(AllowAnonymousAttribute), true))
+            {
+                return;
+            }
+
             string vaiTro = filterContext.HttpContext.Session?["VaiTro"] as string;
 
             if (string.IsNullOrEmpty(vaiTro))
