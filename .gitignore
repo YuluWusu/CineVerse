@@ -424,6 +424,6 @@ FodyWeavers.xsd
 docs/
 tasks/
 specs/
-scripts/
+/scripts/
 *.bak
 CineVerse/ConnectionStrings.config
