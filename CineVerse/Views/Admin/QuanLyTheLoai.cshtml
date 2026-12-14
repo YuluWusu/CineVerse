@@ -69,7 +69,7 @@
                                     <a href="/Admin/SuaTheLoai/@item.MA_THELOAI" class="btn-icon edit" title="Chỉnh sửa thể loại">
                                         <i class="bi bi-pencil-square"></i>
                                     </a>
-                                    <form action="/Admin/XoaTheLoai" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc muốn xóa thể loại @item.TEN_THELOAI?')">
+                                    <form action="/Admin/XoaTheLoai" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc muốn xóa thể loại @HttpUtility.JavaScriptStringEncode(item.TEN_THELOAI ?? "")?')">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@item.MA_THELOAI" />
                                         <button type="submit" class="btn-icon del" title="Xóa thể loại">

@@ -666,9 +666,12 @@
                 </div>
                 <h1 class="hero-title">@phim.TEN_PHIM</h1>
                 <div class="hero-meta">
-                    <span class="badge-age badge-@(phim.GIOI_HAN_TUOI.ToLower().Replace(" ", ""))"
+                    @{
+                        string heroAge = !string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) ? phim.GIOI_HAN_TUOI.Trim() : "P";
+                    }
+                    <span class="badge-age badge-@(heroAge.ToLower().Replace(" ", ""))"
                           style="padding: 2px 8px; border-radius: 4px; font-weight: bold;">
-                        @phim.GIOI_HAN_TUOI
+                        @heroAge
                     </span>
                     <span>@string.Join(", ", phim.THELOAIs.Select(t => t.TEN_THELOAI))</span>
                     <span class="sep">·</span>
@@ -741,9 +744,12 @@
                             <div class="btn-play"><i class="bi bi-play-fill"></i></div>
                         </div>
                         <div class="movie-badge-wrap">
-                            <span class="badge-age badge-@(phim.GIOI_HAN_TUOI.ToLower().Replace(" ", ""))"
+                            @{
+                                string cardAge = !string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) ? phim.GIOI_HAN_TUOI.Trim() : "P";
+                            }
+                            <span class="badge-age badge-@(cardAge.ToLower().Replace(" ", ""))"
                                   style="padding: 2px 8px; border-radius: 4px; font-weight: bold;">
-                                @phim.GIOI_HAN_TUOI
+                                @cardAge
                             </span>
                         </div>
                     </div>
@@ -812,12 +818,13 @@
 
 @section Scripts {
     <script>
-        const totalSlides = @(((List<PHIM>)ViewBag.HinhNen).Count);
+        const totalSlides = @(ViewBag.HinhNen != null ? ((List<PHIM>)ViewBag.HinhNen).Count : 0);
         let currentSlide = 0;
 
         let autoSlide;
 
         function updateSlider(n) {
+            if (totalSlides <= 0) return;
 
             document.getElementById('slide-' + currentSlide).classList.remove('active');
             document.querySelectorAll('.hero-dot')[currentSlide].classList.remove('active');

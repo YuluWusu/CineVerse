@@ -93,13 +93,15 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             };
 
             // 1. Tự động lấy thông tin khách hàng nếu đã đăng nhập
-            var kh = Session["KhachHang"] as KHACHHANG;
-            if (kh != null)
+            var sessionKh = Session["KhachHang"] as KHACHHANG;
+            if (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
-                model.HoTen = kh.HOTEN;
-                model.Email = kh.EMAIL;
-                model.SoDienThoai = kh.SDT;
-                model.HangThanhVien = !string.IsNullOrEmpty(kh.HANGTHANHVIEN) ? kh.HANGTHANHVIEN.Trim().ToUpper() : "STANDARD";
+                string maKhSession = sessionKh.MA_KHACHHANG.Trim();
+                var kh = db.KHACHHANGs.Include(k => k.TAIKHOAN).FirstOrDefault(k => k.MA_KHACHHANG.Trim() == maKhSession) ?? sessionKh;
+                model.HoTen = kh.TAIKHOAN != null ? kh.TAIKHOAN.HOTEN : null;
+                model.Email = kh.TAIKHOAN != null ? kh.TAIKHOAN.EMAIL : null;
+                model.SoDienThoai = kh.TAIKHOAN != null ? kh.TAIKHOAN.SDT : null;
+                model.HangThanhVien = !string.IsNullOrEmpty(kh.HANGTHANHVIEN) ? kh.HANGTHANHVIEN.Trim().ToUpper() : "MEMBER";
 
                 // Chiết khấu thành viên theo barem Loyalty: VIP 5%, VVIP 10%
                 if (model.HangThanhVien == "VVIP")
@@ -214,7 +216,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             // Key duy nhất cho sản phẩm kèm tùy chọn size
-            string itemKey = $"FNB_{id}_{tuyChon.Replace(" ", "")}";
+            string safeTuyChon = string.IsNullOrWhiteSpace(tuyChon) ? "Size Vừa" : tuyChon.Trim();
+            string itemKey = $"FNB_{id}_{safeTuyChon.Replace(" ", "")}";
 
             var tonTai = gioHang.FirstOrDefault(i => i.MaItem == itemKey);
             if (tonTai != null)
@@ -230,14 +233,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     MaBapNuoc = sp.MA_SANPHAM.Trim(),
                     TenSanPham = sp.TEN_SANPHAM,
                     HinhAnh = sp.HINHANH,
-                    TuyChon = tuyChon ?? "Size Vừa",
+                    TuyChon = safeTuyChon,
                     DonGia = donGia,
                     SoLuong = soLuong
                 });
             }
 
             PersistCart(gioHang);
-            string msg = $"Đã thêm {soLuong}x {sp.TEN_SANPHAM} ({tuyChon}) vào giỏ hàng!";
+            string msg = $"Đã thêm {soLuong}x {sp.TEN_SANPHAM} ({safeTuyChon}) vào giỏ hàng!";
             TempData["ToastMessage"] = msg;
             TempData["ToastType"] = "success";
 
@@ -331,33 +334,39 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
             int countAdded = 0;
 
+            string lcRoomId = lc.MA_PHONG != null ? lc.MA_PHONG.Trim() : "";
             foreach (var maGhe in listGhe)
             {
-                var ghe = db.GHEs.Include(g => g.LOAIGHE).FirstOrDefault(g => g.MA_GHE.Trim() == maGhe);
+                var ghe = db.GHEs.Include(g => g.LOAIGHE).FirstOrDefault(g => g.MA_GHE.Trim() == maGhe && g.MA_PHONG.Trim() == lcRoomId);
                 if (ghe == null) continue;
 
                 string itemKey = $"VE_{lcId}_{maGhe}";
                 if (!gioHang.Any(i => i.MaItem == itemKey))
                 {
-                    decimal giaVe = (ghe.LOAIGHE.GIATVE) + (lc.GIATVE_PHUTROI ?? 0m);
+                    decimal giaVe = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + (lc.GIATVE_PHUTROI ?? 0m);
+                    string tenPhim = lc.PHIM != null ? lc.PHIM.TEN_PHIM : "Phim chiếu rạp";
+                    string tenPhong = lc.PHONGCHIEU != null ? lc.PHONGCHIEU.TEN_PHONG : "";
+                    string tenRap = (lc.PHONGCHIEU != null && lc.PHONGCHIEU.RAPCHIEU != null) ? lc.PHONGCHIEU.RAPCHIEU.TEN_RAP : "";
+                    string tenLoaiGhe = (ghe.LOAIGHE != null && !string.IsNullOrEmpty(ghe.LOAIGHE.TEN_LOAIGHE)) ? ghe.LOAIGHE.TEN_LOAIGHE : "Ghế thường";
+                    TimeSpan gioBatDau = lc.KHUNGGIO != null ? lc.KHUNGGIO.GIOBATDAU : TimeSpan.Zero;
 
                     gioHang.Add(new GioHangItem
                     {
                         LoaiItem = "VE",
                         MaItem = itemKey,
                         MaLichChieu = lcId,
-                        MaPhim = lc.MA_PHIM.Trim(),
-                        TenPhim = lc.PHIM.TEN_PHIM,
-                        TenPhong = lc.PHONGCHIEU.TEN_PHONG,
-                        TenRap = lc.PHONGCHIEU.RAPCHIEU.TEN_RAP,
+                        MaPhim = lc.MA_PHIM != null ? lc.MA_PHIM.Trim() : "",
+                        TenPhim = tenPhim,
+                        TenPhong = tenPhong,
+                        TenRap = tenRap,
                         MaGhe = ghe.MA_GHE.Trim(),
                         TenGhe = !string.IsNullOrEmpty(ghe.SOGHE) ? ghe.SOGHE.Trim() : ghe.MA_GHE.Trim(),
-                        LoaiGhe = ghe.LOAIGHE.TEN_LOAIGHE ?? "Ghế thường",
+                        LoaiGhe = tenLoaiGhe,
                         NgayChieu = lc.NGAYCHIEU,
-                        GioChieu = lc.KHUNGGIO.GIOBATDAU,
-                        TenSanPham = $"Vé xem phim: {lc.PHIM.TEN_PHIM}",
-                        HinhAnh = lc.PHIM.POSTER,
-                        TuyChon = $"Ghế {ghe.SOGHE} ({ghe.LOAIGHE.TEN_LOAIGHE}) - {lc.PHONGCHIEU.TEN_PHONG} ({lc.NGAYCHIEU:dd/MM/yyyy} {lc.KHUNGGIO.GIOBATDAU:hh\\:mm})",
+                        GioChieu = gioBatDau,
+                        TenSanPham = $"Vé xem phim: {tenPhim}",
+                        HinhAnh = lc.PHIM != null ? lc.PHIM.POSTER : null,
+                        TuyChon = $"Ghế {ghe.SOGHE} ({tenLoaiGhe}) - {tenPhong} ({lc.NGAYCHIEU:dd/MM/yyyy} {gioBatDau:hh\\:mm})",
                         DonGia = giaVe,
                         SoLuong = 1
                     });
@@ -479,6 +488,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult XacNhanDatHang(GioHangViewModel form)
         {
+            if (form == null) form = new GioHangViewModel();
+
             var gioHang = GetGioHang();
             if (gioHang == null || !gioHang.Any())
             {
@@ -487,21 +498,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return RedirectToAction("Index");
             }
 
-            // 1. Xác định khách hàng đặt
+            // 1. Xác định khách hàng đặt (khách chưa đăng nhập lưu null)
             string maKh = null;
             var sessionKh = Session["KhachHang"] as KHACHHANG;
-            if (sessionKh != null)
+            if (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
                 maKh = sessionKh.MA_KHACHHANG.Trim();
-            }
-            else
-            {
-                // Nếu khách chưa đăng nhập, gán vào tài khoản khách hàng mặc định đầu tiên trong CSDL
-                var defaultKh = db.KHACHHANGs.FirstOrDefault();
-                if (defaultKh != null)
-                {
-                    maKh = defaultKh.MA_KHACHHANG.Trim();
-                }
             }
 
             // 2. Lấy mã lịch chiếu (từ vé đầu tiên nếu có, hoặc lịch chiếu mới nhất đang mở)
@@ -517,7 +519,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             decimal chietKhau = 0m;
             if (sessionKh != null)
             {
-                string rank = !string.IsNullOrEmpty(sessionKh.HANGTHANHVIEN) ? sessionKh.HANGTHANHVIEN.Trim().ToUpper() : "STANDARD";
+                string rank = !string.IsNullOrEmpty(sessionKh.HANGTHANHVIEN) ? sessionKh.HANGTHANHVIEN.Trim().ToUpper() : "MEMBER";
                 if (rank == "VVIP") chietKhau = Math.Round(tongTienHang * 0.10m);
                 else if (rank == "VIP") chietKhau = Math.Round(tongTienHang * 0.05m);
             }
@@ -611,6 +613,13 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     TempData["ToastMessage"] = $"Ghế {veItem.TenGhe} đã có người đặt mua trước đó. Vui lòng xóa ghế này khỏi giỏ hàng và chọn ghế khác.";
                     TempData["ToastType"] = "danger";
                     return RedirectToAction("Index");
+                }
+
+                // Xóa vé đã hủy trước đó của cùng suất/ghế để không vi phạm UQ_GHE_LICH
+                var staleCancelled = db.VEs.Where(v => v.MA_LICHCHIEU.Trim() == lcCheck && v.MA_GHE.Trim() == gheCheck && v.TRANGTHAI == "Đã hủy").ToList();
+                if (staleCancelled.Any())
+                {
+                    db.VEs.RemoveRange(staleCancelled);
                 }
             }
 

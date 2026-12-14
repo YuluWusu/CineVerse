@@ -90,7 +90,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             foreach (var ghe in danhSachGhe)
             {
-                decimal giaGoc = ghe.LOAIGHE.GIATVE;
+                decimal giaGoc = ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m;
                 decimal donGiaGhe = giaGoc + phuTroiSuat + phuThuCuoiTuan;
 
                 tongGiaGoc += giaGoc;
@@ -99,8 +99,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
                 result.ChiTietGhe.Add(new SeatPriceItem
                 {
-                    MaGhe = ghe.MA_GHE.Trim(),
-                    SoGhe = ghe.SOGHE.Trim(),
+                    MaGhe = ghe.MA_GHE != null ? ghe.MA_GHE.Trim() : "",
+                    SoGhe = ghe.SOGHE != null ? ghe.SOGHE.Trim() : "",
                     TenLoaiGhe = ghe.LOAIGHE?.TEN_LOAIGHE?.Trim() ?? "Thường",
                     GiaGoc = giaGoc,
                     PhuTroiSuat = phuTroiSuat,
@@ -129,9 +129,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                         tongTienMon += thanhTien;
                         result.ChiTietBapNuoc.Add(new FnBPriceItem
                         {
-                            MaSanPham = product.MA_SANPHAM.Trim(),
-                            TenSanPham = product.TEN_SANPHAM.Trim(),
-                            PhanLoai = product.PHANLOAI.Trim(),
+                            MaSanPham = product.MA_SANPHAM != null ? product.MA_SANPHAM.Trim() : "",
+                            TenSanPham = product.TEN_SANPHAM != null ? product.TEN_SANPHAM.Trim() : "Sản phẩm",
+                            PhanLoai = product.PHANLOAI != null ? product.PHANLOAI.Trim() : "Khác",
                             SoLuong = soLuong,
                             DonGia = product.GIABAN,
                             ThanhTien = thanhTien
@@ -146,8 +146,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             decimal tienGiam = 0m;
             if (khuyenMai != null && IsPromotionValid(khuyenMai))
             {
-                result.MaKhuyenMai = khuyenMai.MA_KM.Trim();
-                result.TenKhuyenMai = khuyenMai.TEN_KM.Trim();
+                result.MaKhuyenMai = khuyenMai.MA_KM != null ? khuyenMai.MA_KM.Trim() : "";
+                result.TenKhuyenMai = khuyenMai.TEN_KM != null ? khuyenMai.TEN_KM.Trim() : "";
                 result.PhanTramGiam = khuyenMai.GIAMGIA_PHANTRAM;
 
                 // Giảm giá áp dụng trên tổng tiền vé
@@ -194,7 +194,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             foreach (var ghe in danhSachGhe)
             {
-                decimal giaGoc = ghe.LOAIGHE.GIATVE;
+                decimal giaGoc = ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m;
                 decimal donGiaGhe = giaGoc + phuTroiSuat + phuThuCuoiTuan;
 
                 tongGiaGoc += giaGoc;
@@ -203,8 +203,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
                 result.ChiTietGhe.Add(new SeatPriceItem
                 {
-                    MaGhe = ghe.MA_GHE.Trim(),
-                    SoGhe = ghe.SOGHE.Trim(),
+                    MaGhe = ghe.MA_GHE != null ? ghe.MA_GHE.Trim() : "",
+                    SoGhe = ghe.SOGHE != null ? ghe.SOGHE.Trim() : "",
                     TenLoaiGhe = ghe.LOAIGHE?.TEN_LOAIGHE?.Trim() ?? "Thường",
                     GiaGoc = giaGoc,
                     PhuTroiSuat = phuTroiSuat,
@@ -240,8 +240,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             decimal tienGiam = 0m;
             if (khuyenMai != null && IsPromotionValid(khuyenMai))
             {
-                result.MaKhuyenMai = khuyenMai.MA_KM.Trim();
-                result.TenKhuyenMai = khuyenMai.TEN_KM.Trim();
+                result.MaKhuyenMai = khuyenMai.MA_KM != null ? khuyenMai.MA_KM.Trim() : "";
+                result.TenKhuyenMai = khuyenMai.TEN_KM != null ? khuyenMai.TEN_KM.Trim() : "";
                 result.PhanTramGiam = khuyenMai.GIAMGIA_PHANTRAM;
 
                 // Giảm giá áp dụng trên tiền vé
@@ -270,7 +270,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             DateTime now = DateTime.Now;
 
-            bool conHieuLuc = string.Equals(km.TRANGTHAI.Trim(), "HoatDong", StringComparison.OrdinalIgnoreCase)
+            bool conHieuLuc = string.Equals(km.TRANGTHAI != null ? km.TRANGTHAI.Trim() : "", "HoatDong", StringComparison.OrdinalIgnoreCase)
                            && km.NGAYBATDAU <= now
                            && km.NGAYKETTHUC >= now;
 

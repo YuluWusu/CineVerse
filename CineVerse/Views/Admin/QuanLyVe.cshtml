@@ -49,18 +49,18 @@
                         <tr>
                             <td>
                                 <span style="font-family:monospace;font-size:12px;color:var(--accent)">@item.MA_VE</span><br/>
-                                <strong>@(item.DONHANG.KHACHHANG.HOTEN ?? "Khách lẻ")</strong><br/>
-                                <span style="font-size:11px;color:var(--text-muted)">@(item.DONHANG.KHACHHANG.SDT ?? "")</span>
+                                <strong>@(item.DONHANG != null && item.DONHANG.KHACHHANG != null && !string.IsNullOrEmpty(item.DONHANG.KHACHHANG.HOTEN) ? item.DONHANG.KHACHHANG.HOTEN : "Khách lẻ")</strong><br/>
+                                <span style="font-size:11px;color:var(--text-muted)">@(item.DONHANG != null && item.DONHANG.KHACHHANG != null && !string.IsNullOrEmpty(item.DONHANG.KHACHHANG.SDT) ? item.DONHANG.KHACHHANG.SDT : "")</span>
                             </td>
                             <td>
-                                <strong style="color:var(--text-sec)">@item.LICHCHIEU.PHIM.TEN_PHIM</strong><br/>
-                                <span style="font-size:12px">@item.LICHCHIEU.PHONGCHIEU.TEN_PHONG</span><br/>
+                                <strong style="color:var(--text-sec)">@(item.LICHCHIEU != null && item.LICHCHIEU.PHIM != null ? item.LICHCHIEU.PHIM.TEN_PHIM : "---")</strong><br/>
+                                <span style="font-size:12px">@(item.LICHCHIEU != null && item.LICHCHIEU.PHONGCHIEU != null ? item.LICHCHIEU.PHONGCHIEU.TEN_PHONG : "---")</span><br/>
                                 <span style="font-size:11px;color:var(--text-muted)">LC: @item.MA_LICHCHIEU</span>
                             </td>
                             <td>
-                                <span style="background:rgba(255,255,255,.06);padding:3px 8px;border-radius:4px;font-size:12px;font-weight:bold">@item.GHE.SOGHE</span>
+                                <span style="background:rgba(255,255,255,.06);padding:3px 8px;border-radius:4px;font-size:12px;font-weight:bold">@(item.GHE != null && !string.IsNullOrEmpty(item.GHE.SOGHE) ? item.GHE.SOGHE : item.MA_GHE)</span>
                             </td>
-                            <td>@item.DONHANG.NGAYDAT.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@(item.DONHANG != null ? item.DONHANG.NGAYDAT.ToString("dd/MM/yyyy HH:mm") : "---")</td>
                             <td><strong style="color:var(--accent)">@String.Format("{0:0,0}", item.DONGIA)đ</strong></td>
                             <td>
                                 @if(item.TRANGTHAI == "Đã đặt" || item.TRANGTHAI == "Đã thanh toán") {

@@ -39,6 +39,13 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return HttpNotFound("Không tìm thấy đơn hàng cần thanh toán.");
             }
 
+            // Nếu đơn hàng đã hủy trước đó
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy")
+            {
+                TempData["ThongBao"] = "Đơn hàng này đã bị hủy trước đó.";
+                return RedirectToAction("TrangChu", "Home");
+            }
+
             // Nếu đơn hàng đã hoàn tất thanh toán trước đó
             if (donHang.TRANGTHAITHANHTOAN == "DaThanhToan")
             {
@@ -113,27 +120,37 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     {
                         if (vnp_ResponseCode == "00" && vnp_TransactionStatus == "00")
                         {
+                            bool alreadyPaid = donHang.TRANGTHAITHANHTOAN == "DaThanhToan";
+
                             // Thanh toán thành công!
-                            _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaThanhToan", vnp_TransactionNo, "VNPay");
+                            bool updated = _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaThanhToan", vnp_TransactionNo, "VNPay");
+                            if (!updated)
+                            {
+                                ViewBag.ErrorMessage = "Đơn hàng đã bị hủy trước đó và không thể hoàn tất thanh toán.";
+                                return View("PaymentFailed");
+                            }
 
                             // Giải phóng ghế khỏi SeatHoldService vì đã chuyển thành vé chính thức
-                            SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+                            ReleaseHoldForOrder(donHang);
 
-                            // Gửi email vé điện tử bất đồng bộ (không để lỗi SMTP làm gián đoạn thanh toán)
-                            try
+                            // Gửi email vé điện tử bất đồng bộ (chỉ gửi lần đầu, không để lỗi SMTP làm gián đoạn thanh toán)
+                            if (!alreadyPaid)
                             {
-                                bool emailSent = await new EmailService()
-                                     .SendTicketConfirmationAsync(donHang);
+                                try
+                                {
+                                    bool emailSent = await new EmailService()
+                                         .SendTicketConfirmationAsync(donHang);
 
-                                System.Diagnostics.Debug.WriteLine(
-                                    emailSent
-                                        ? "[PAYMENT] Gửi email vé thành công."
-                                        : "[PAYMENT] Thanh toán thành công nhưng gửi email thất bại."
-                                );
-                            }
-                            catch (Exception emailEx)
-                            {
-                                System.Diagnostics.Debug.WriteLine("[PAYMENT] Lỗi gửi email: " + emailEx.Message);
+                                    System.Diagnostics.Debug.WriteLine(
+                                        emailSent
+                                            ? "[PAYMENT] Gửi email vé thành công."
+                                            : "[PAYMENT] Thanh toán thành công nhưng gửi email thất bại."
+                                    );
+                                }
+                                catch (Exception emailEx)
+                                {
+                                    System.Diagnostics.Debug.WriteLine("[PAYMENT] Lỗi gửi email: " + emailEx.Message);
+                                }
                             }
 
                             TempData["ThongBao"] = "Thanh toán qua VNPay thành công! Mã giao dịch: " + vnp_TransactionNo;
@@ -141,11 +158,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                         }
                         else
                         {
-                            // Thanh toán thất bại hoặc khách chủ động hủy trên cổng VNPay
-                            _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaHuy", vnp_TransactionNo, "VNPay");
+                            if (donHang.TRANGTHAITHANHTOAN != "DaThanhToan")
+                            {
+                                // Thanh toán thất bại hoặc khách chủ động hủy trên cổng VNPay
+                                _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaHuy", vnp_TransactionNo, "VNPay");
 
-                            // Giải phóng ghế giữ tạm ngay lập tức
-                            SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+                                // Giải phóng ghế giữ tạm ngay lập tức
+                                ReleaseHoldForOrder(donHang);
+                            }
 
                             string errorDesc = GetVnPayErrorMessage(vnp_ResponseCode);
                             ViewBag.OrderId = donHang.MA_DONHANG.Trim();
@@ -183,6 +203,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return HttpNotFound("Không tìm thấy đơn hàng cần thanh toán.");
             }
 
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy")
+            {
+                TempData["ThongBao"] = "Đơn hàng này đã bị hủy trước đó.";
+                return RedirectToAction("TrangChu", "Home");
+            }
+
             if (donHang.TRANGTHAITHANHTOAN == "DaThanhToan")
             {
                 return RedirectToAction("ETicket", new { maDonHang = donHang.MA_DONHANG.Trim() });
@@ -200,7 +226,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             string qrUrl = $"https://img.vietqr.io/image/{bankId}-{accountNo}-{template}.png?amount={amount}&addInfo={Uri.EscapeDataString(transferContent)}&accountName={Uri.EscapeDataString(accountName)}";
 
             // Lấy số giây giữ ghế còn lại
-            int remainingSeconds = SeatHoldService.Instance.GetRemainingSeconds(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+            int remainingSeconds = SeatHoldService.Instance.GetRemainingSeconds(donHang.MA_LICHCHIEU, GetSeatHoldKey(donHang));
             if (remainingSeconds <= 0) remainingSeconds = 300; // Mặc định 5 phút dự phòng
 
             ViewBag.QrUrl = qrUrl;
@@ -211,7 +237,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             ViewBag.Amount = amount;
             ViewBag.RemainingSeconds = remainingSeconds;
 
-            return View(donHang);
+            return View("VietQR", donHang);
         }
 
         /// <summary>
@@ -231,29 +257,38 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return Json(new { success = false, message = "Không tìm thấy đơn hàng." });
             }
 
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy")
+            {
+                return Json(new { success = false, message = "Đơn hàng này đã bị hủy trước đó." });
+            }
+
+            bool alreadyPaid = donHang.TRANGTHAITHANHTOAN == "DaThanhToan";
             string vqrTxn = "VQR-" + DateTime.Now.ToString("yyyyMMddHHmmss");
             bool updated = _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaThanhToan", vqrTxn, "VietQR");
 
             if (updated)
             {
                 // Giải phóng ghế khỏi SeatHoldService
-                SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+                ReleaseHoldForOrder(donHang);
 
-                // Gửi email vé điện tử (không để lỗi SMTP làm gián đoạn phản hồi JSON)
-                try
+                // Gửi email vé điện tử (chỉ gửi lần đầu, không để lỗi SMTP làm gián đoạn phản hồi JSON)
+                if (!alreadyPaid)
                 {
-                    bool emailSent = await new EmailService()
-                            .SendTicketConfirmationAsync(donHang);
+                    try
+                    {
+                        bool emailSent = await new EmailService()
+                                .SendTicketConfirmationAsync(donHang);
 
-                    System.Diagnostics.Debug.WriteLine(
-                        emailSent
-                            ? "[VIETQR] Gửi email vé thành công."
-                            : "[VIETQR] Gửi email vé thất bại."
-                    );
-                }
-                catch (Exception emailEx)
-                {
-                    System.Diagnostics.Debug.WriteLine("[VIETQR] Lỗi gửi email: " + emailEx.Message);
+                        System.Diagnostics.Debug.WriteLine(
+                            emailSent
+                                ? "[VIETQR] Gửi email vé thành công."
+                                : "[VIETQR] Gửi email vé thất bại."
+                        );
+                    }
+                    catch (Exception emailEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine("[VIETQR] Lỗi gửi email: " + emailEx.Message);
+                    }
                 }
 
                 return Json(new
@@ -284,7 +319,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 if (donHang != null && donHang.TRANGTHAITHANHTOAN != "DaThanhToan")
                 {
                     _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaHuy", null, donHang.PHUONGTHUCTHANHTOAN);
-                    SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+                    ReleaseHoldForOrder(donHang);
                 }
             }
 
@@ -382,6 +417,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return Json(new { success = false, message = "Không tìm thấy thông tin đơn vé!" });
             }
 
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy")
+            {
+                return Json(new { success = false, message = "Đơn vé này đã bị HỦY trước đó!" });
+            }
+
             if (!string.IsNullOrEmpty(donHang.TRANGTHAISOATVE) &&
                 string.Equals(donHang.TRANGTHAISOATVE.Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase))
             {
@@ -411,6 +451,32 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         #endregion
+
+        private string GetSeatHoldKey(DONHANG donHang)
+        {
+            if (donHang != null && !string.IsNullOrEmpty(donHang.MA_KHACHHANG))
+            {
+                return donHang.MA_KHACHHANG.Trim();
+            }
+            string visitorToken = Session["VisitorToken"] as string;
+            return !string.IsNullOrEmpty(visitorToken) ? ("GUEST_" + visitorToken) : null;
+        }
+
+        private void ReleaseHoldForOrder(DONHANG donHang)
+        {
+            if (donHang == null || string.IsNullOrEmpty(donHang.MA_LICHCHIEU)) return;
+
+            if (!string.IsNullOrEmpty(donHang.MA_KHACHHANG))
+            {
+                SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, donHang.MA_KHACHHANG);
+            }
+
+            string visitorToken = Session["VisitorToken"] as string;
+            if (!string.IsNullOrEmpty(visitorToken))
+            {
+                SeatHoldService.Instance.ReleaseSeats(donHang.MA_LICHCHIEU, "GUEST_" + visitorToken);
+            }
+        }
 
         #region Helper: Mã lỗi VNPay
 

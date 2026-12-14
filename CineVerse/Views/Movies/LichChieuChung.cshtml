@@ -134,12 +134,12 @@
 
         @if (Model != null && Model.Any())
         {
-            var groupedByCinema = Model.GroupBy(l => l.PHONGCHIEU.RAPCHIEU).ToList();
+            var groupedByCinema = Model.Where(l => l.PHONGCHIEU != null && l.PHONGCHIEU.RAPCHIEU != null && l.PHIM != null).GroupBy(l => l.PHONGCHIEU.RAPCHIEU).ToList();
 
             foreach (var cinema in groupedByCinema)
             {
                 <div class="cinema-group">
-                    <h2 class="cinema-name"><i class="bi bi-geo-alt-fill me-2"></i> @cinema.Key.TEN_RAP</h2>
+                    <h2 class="cinema-name"><i class="bi bi-geo-alt-fill me-2"></i> @(cinema.Key != null ? cinema.Key.TEN_RAP : "Rạp CinéVerse")</h2>
                     
                     @{
                         var groupedByMovie = cinema.GroupBy(l => l.PHIM).ToList();
@@ -159,10 +159,10 @@
                                     <span class="badge-age badge-t13" style="font-size: 11px; padding: 3px 8px;">@movie.Key.GIOI_HAN_TUOI</span>
                                 </div>
                                 <div class="showtime-grid">
-                                    @foreach (var lc in movie.OrderByDescending(l => l.NGAYCHIEU).ThenBy(l => l.KHUNGGIO.GIOBATDAU))
+                                    @foreach (var lc in movie.OrderByDescending(l => l.NGAYCHIEU).ThenBy(l => l.KHUNGGIO != null ? l.KHUNGGIO.GIOBATDAU : TimeSpan.Zero))
                                     {
                                         <a href="/Booking/ChonGhe?maLichChieu=@lc.MA_LICHCHIEU" class="showtime-btn">
-                                            <span class="showtime-time">@lc.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm")</span>
+                                            <span class="showtime-time">@(lc.KHUNGGIO != null ? lc.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "--:--")</span>
                                             <span class="showtime-type">@lc.NGAYCHIEU.ToString("dd/MM/yyyy")</span>
                                         </a>
                                     }
