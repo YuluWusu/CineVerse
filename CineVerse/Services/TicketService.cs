@@ -89,9 +89,23 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             var validation = ValidateTicketDeletion(ve);
             if (!validation.Success) return validation;
 
+            SyncOrderTotalsAfterTicketRemoval(ve);
             db.VEs.Remove(ve);
             db.SaveChanges();
             return TicketActionResult.Ok("Xóa vé thành công!");
+        }
+
+        private static void SyncOrderTotalsAfterTicketRemoval(VE ve)
+        {
+            var donHang = ve != null ? ve.DONHANG : null;
+            if (donHang == null) return;
+
+            string veStatus = (ve.TRANGTHAI ?? "").Trim();
+            bool isOrderCancelled = string.Equals((donHang.TRANGTHAI ?? "").Trim(), "DaHuy", StringComparison.OrdinalIgnoreCase);
+            if (isOrderCancelled || veStatus == "Đã hủy") return;
+
+            donHang.TIENVE = Math.Max(0m, donHang.TIENVE - ve.DONGIA);
+            donHang.TONGTIEN = Math.Max(0m, donHang.TIENVE + donHang.TIENMONAN - donHang.TIENGIAM);
         }
 
         private static TicketActionResult ValidateTicketDeletion(VE ve)
