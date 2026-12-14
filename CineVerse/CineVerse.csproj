@@ -262,6 +262,10 @@
     <Content Include="Content\bootstrap.rtl.css" />
     <Content Include="Content\bootstrap.rtl.min.css" />
     <Content Include="Content\HinhAnh\aquaman2.jpg" />
+    <Content Include="Content\HinhAnh\Backgrounds\bg-about-hero.jpg" />
+    <Content Include="Content\HinhAnh\Backgrounds\bg-auth.jpg" />
+    <Content Include="Content\HinhAnh\Backgrounds\bg-history.jpg" />
+    <Content Include="Content\HinhAnh\Backgrounds\bg-profile.jpg" />
     <Content Include="Content\HinhAnh\avengers.jpg" />
     <Content Include="Content\HinhAnh\barbie.jpg" />
     <Content Include="Content\HinhAnh\cat.jpg" />
@@ -311,8 +315,10 @@
     <Content Include="Content\Poster\avengers.jpg" />
     <Content Include="Content\Poster\conan.jpg" />
     <Content Include="Content\Poster\horror.jpg" />
+    <Content Include="Content\ThanhVien\AnhPhat.jpg" />
+    <Content Include="Content\ThanhVien\HongVu.jpg" />
     <Content Include="Content\ThanhVien\PhiLong.jpg" />
-    <Content Include="Content\ThanhVien\TrangTho.jpg" />
+    <Content Include="Content\ThanhVien\TanHieu.jpg" />
     <Content Include="favicon.ico" />
     <Content Include="Global.asax" />
     <Content Include="Content\Site.css" />
