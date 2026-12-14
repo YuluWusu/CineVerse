@@ -1,8 +1,10 @@
 using DoAn_QuanLyVeXemPhimTrucTiep.Models;
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 using System.Web;
+using System.Web.Caching;
 using System.Web.Mvc;
 
 namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
@@ -13,11 +15,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
         public ActionResult TrangChu()
         {
-            List<PHIM> dangChieu = data.PHIMs
+            List<PHIM> dangChieu = data.PHIMs.AsNoTracking()
                 .Where(p => p.TRANGTHAI == "Đang chiếu")
                 .Take(5).ToList();
-            List<PHIM> sapChieu = data.PHIMs.Where(p => p.TRANGTHAI == "Sắp chiếu").Take(6).ToList();
-            List<PHIM> hinhNen = data.PHIMs.Take(3).ToList();
+            List<PHIM> sapChieu = data.PHIMs.AsNoTracking().Where(p => p.TRANGTHAI == "Sắp chiếu").Take(6).ToList();
+            List<PHIM> hinhNen = data.PHIMs.AsNoTracking().Take(3).ToList();
             ViewBag.DangChieu = dangChieu;
             ViewBag.SapChieu = sapChieu;
             ViewBag.HinhNen = hinhNen;
@@ -95,11 +97,22 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ChildActionOnly]
         public ActionResult MenuHaiCap()
         {
-            var model = new MenuHaiCapViewModel
+            const string cacheKey = "CineVerse_MenuHaiCap";
+            var model = HttpRuntime.Cache[cacheKey] as MenuHaiCapViewModel;
+            if (model == null)
             {
-                TheLoais = data.THELOAIs.OrderBy(t => t.TEN_THELOAI).ToList(),
-                RapChieus = data.RAPCHIEUx.OrderBy(r => r.TEN_RAP).ToList()
-            };
+                model = new MenuHaiCapViewModel
+                {
+                    TheLoais = data.THELOAIs.AsNoTracking().OrderBy(t => t.TEN_THELOAI).ToList(),
+                    RapChieus = data.RAPCHIEUx.AsNoTracking().OrderBy(r => r.TEN_RAP).ToList()
+                };
+                HttpRuntime.Cache.Insert(
+                    cacheKey,
+                    model,
+                    null,
+                    DateTime.Now.AddMinutes(5),
+                    Cache.NoSlidingExpiration);
+            }
             return PartialView("_MenuHaiCap", model);
         }
     }
