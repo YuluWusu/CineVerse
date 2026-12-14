@@ -673,13 +673,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 if (!string.IsNullOrWhiteSpace(trangThaiThanhToan) && trangThaiThanhToan != "TatCa")
                 {
                     if (trangThaiThanhToan == "DaThanhToan" || trangThaiThanhToan == "DaHuy")
-                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan ||
-                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN == "") && d.TRANGTHAI == trangThaiThanhToan));
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && d.TRANGTHAI.Trim() == trangThaiThanhToan));
                     else if (trangThaiThanhToan == "ChuaThanhToan")
-                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan ||
-                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN == "") && d.TRANGTHAI == "ChoThanhToan"));
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && (d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan || d.TRANGTHAITHANHTOAN.Trim() == "ChoThanhToan")) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && (d.TRANGTHAI.Trim() == "ChoThanhToan" || d.TRANGTHAI.Trim() == "ChuaThanhToan")));
                     else
-                        query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan);
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && d.TRANGTHAI.Trim() == trangThaiThanhToan));
                 }
 
                 if (!string.IsNullOrWhiteSpace(trangThaiSoatVe) && trangThaiSoatVe != "TatCa")
@@ -1652,8 +1653,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 var donSoatVe = db.DONHANGs
                     .Include(d => d.LICHCHIEU.PHIM)
-                    .Include(d => d.LICHCHIEU.KHUNGGIO)
-                    .Include(d => d.VEs)
+                    .Include(d => d.LICHCHIEU.PHONGCHIEU)
+                    .Include(d => d.VEs.Select(v => v.GHE))
+                    .Include(d => d.KHACHHANG.TAIKHOAN)
                     .Where(d => d.MANV_SOATVE.Trim() == trimmed)
                     .OrderByDescending(d => d.THOIGIANCHECKIN)
                     .Take(50)
