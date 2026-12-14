@@ -12,7 +12,15 @@
     long amount = (long)(ViewBag.Amount ?? (long)Model.TONGTIEN);
     int remainingSeconds = (int)(ViewBag.RemainingSeconds ?? 300);
 
-    var danhSachGhe = Model.VEs.Select(v => v.GHE.SOGHE.Trim()).Where(s => !string.IsNullOrEmpty(s)).ToList();
+    var danhSachGhe = Model.VEs != null
+        ? Model.VEs.Select(v => v.GHE != null && !string.IsNullOrEmpty(v.GHE.SOGHE) ? v.GHE.SOGHE.Trim() : (v.MA_GHE != null ? v.MA_GHE.Trim() : "")).Where(s => !string.IsNullOrEmpty(s)).ToList()
+        : new List<string>();
+    var lichChieu = Model.LICHCHIEU;
+    var phim = lichChieu != null ? lichChieu.PHIM : null;
+    var phong = lichChieu != null ? lichChieu.PHONGCHIEU : null;
+    var rap = phong != null ? phong.RAPCHIEU : null;
+    var khungGio = lichChieu != null ? lichChieu.KHUNGGIO : null;
+    string maLichChieu = !string.IsNullOrEmpty(Model.MA_LICHCHIEU) ? Model.MA_LICHCHIEU.Trim() : "";
 }
 
 @section Styles {
@@ -181,9 +189,18 @@
     <div class="container">
         <!-- Breadcrumb / Stepper -->
         <div class="d-flex align-items-center justify-content-between mb-4">
-            <a href="@Url.Action("ChonMonAn", "Booking", new { maLichChieu = Model.MA_LICHCHIEU.Trim(), selectedSeats = string.Join(",", danhSachGhe) })" class="btn btn-outline-secondary btn-sm">
-                <i class="bi bi-arrow-left me-1"></i> Quay lại
-            </a>
+            @if (!string.IsNullOrEmpty(maLichChieu))
+            {
+                <a href="@Url.Action("ChonMonAn", "Booking", new { maLichChieu = maLichChieu, selectedSeats = string.Join(",", danhSachGhe) })" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Quay lại
+                </a>
+            }
+            else
+            {
+                <a href="@Url.Action("TrangChu", "Home")" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i> Trang chủ
+                </a>
+            }
             <div class="text-muted small">
                 Mã đơn hàng: <span class="text-warning fw-bold">@Model.MA_DONHANG.Trim()</span>
             </div>
@@ -266,12 +283,12 @@
                                 <!-- Tóm tắt nhanh suất chiếu -->
                                 <div class="p-3 rounded mb-4" style="background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); font-size: 14px;">
                                     <div class="text-white fw-bold mb-1">
-                                        <i class="bi bi-film text-warning me-1"></i> @Model.LICHCHIEU.PHIM.TEN_PHIM
+                                        <i class="bi bi-film text-warning me-1"></i> @(phim != null && !string.IsNullOrEmpty(phim.TEN_PHIM) ? phim.TEN_PHIM : "Đơn hàng CinéVerse")
                                     </div>
                                     <div class="text-muted small">
-                                        Rạp: <span class="text-light">@Model.LICHCHIEU.PHONGCHIEU.RAPCHIEU.TEN_RAP - @Model.LICHCHIEU.PHONGCHIEU.TEN_PHONG</span> |
-                                        Suất: <span class="text-warning">@Model.LICHCHIEU.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") (@Model.LICHCHIEU.NGAYCHIEU.ToString("dd/MM/yyyy"))</span> |
-                                        Ghế: <span class="text-light fw-bold">@string.Join(", ", danhSachGhe)</span>
+                                        Rạp: <span class="text-light">@(rap != null && !string.IsNullOrEmpty(rap.TEN_RAP) ? rap.TEN_RAP : "CinéVerse") - @(phong != null && !string.IsNullOrEmpty(phong.TEN_PHONG) ? phong.TEN_PHONG : "---")</span> |
+                                        Suất: <span class="text-warning">@(khungGio != null ? khungGio.GIOBATDAU.ToString(@"hh\:mm") : "--:--") (@(lichChieu != null ? lichChieu.NGAYCHIEU.ToString("dd/MM/yyyy") : ""))</span> |
+                                        Ghế: <span class="text-light fw-bold">@(danhSachGhe.Any() ? string.Join(", ", danhSachGhe) : "Không có ghế")</span>
                                     </div>
                                 </div>
 
@@ -331,7 +348,7 @@
             timerBadge.classList.add("low");
             clearInterval(timerInterval);
             alert("Đã hết thời gian giữ ghế cho đơn hàng này. Ghế đã được tự động giải phóng.");
-            window.location.href = '@Url.Action("ChonGhe", "Booking", new { maLichChieu = Model.MA_LICHCHIEU.Trim() })';
+            window.location.href = '@(!string.IsNullOrEmpty(maLichChieu) ? Url.Action("ChonGhe", "Booking", new { maLichChieu = maLichChieu }) : Url.Action("TrangChu", "Home"))';
             return;
         }
 

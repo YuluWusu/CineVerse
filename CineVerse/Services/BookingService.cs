@@ -59,7 +59,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     TRANGTHAI = "HoatDong"
                 };
 
-                var vaiTro = db.VAITROes.FirstOrDefault(v => v.MA_VAITRO.Trim() == "KhachHang" || v.TEN_VAITRO.Trim() == "KhachHang");
+                var vaiTro = db.VAITROes.ToList().FirstOrDefault(v =>
+                    (v.MA_VAITRO != null && v.MA_VAITRO.Trim().Equals("KHACHHANG", StringComparison.OrdinalIgnoreCase)) ||
+                    (v.TEN_VAITRO != null && v.TEN_VAITRO.Trim().Equals("KhachHang", StringComparison.OrdinalIgnoreCase)));
                 if (vaiTro != null)
                 {
                     tk.VAITROes.Add(vaiTro);
@@ -122,14 +124,28 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             var order = db.DONHANGs.FirstOrDefault(d => d.MA_DONHANG.Trim() == trimmed);
             if (order == null) return false;
 
-            order.TRANGTHAITHANHTOAN = trangThaiThanhToan;
             if (trangThaiThanhToan == "DaThanhToan")
             {
+                if (string.Equals(order.TRANGTHAI, "DaHuy", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(order.TRANGTHAITHANHTOAN, "DaHuy", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                if (string.Equals(order.TRANGTHAITHANHTOAN, "DaThanhToan", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                order.TRANGTHAITHANHTOAN = trangThaiThanhToan;
                 order.TRANGTHAI = "DaThanhToan";
                 var ves = db.VEs.Where(v => v.MA_DONHANG.Trim() == trimmed).ToList();
                 foreach (var v in ves)
                 {
-                    v.TRANGTHAI = "Đã thanh toán";
+                    if (v.TRANGTHAI != "Đã check-in")
+                    {
+                        v.TRANGTHAI = "Đã thanh toán";
+                    }
                 }
                 if (!string.IsNullOrEmpty(order.MA_KHACHHANG))
                 {
@@ -138,6 +154,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             }
             else if (trangThaiThanhToan == "DaHuy")
             {
+                order.TRANGTHAITHANHTOAN = trangThaiThanhToan;
                 bool wasAlreadyCancelled = string.Equals(order.TRANGTHAI, "DaHuy", StringComparison.OrdinalIgnoreCase);
                 order.TRANGTHAI = "DaHuy";
                 var ves = db.VEs.Where(v => v.MA_DONHANG.Trim() == trimmed).ToList();
@@ -170,6 +187,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                         }
                     }
                 }
+            }
+
+            else
+            {
+                order.TRANGTHAITHANHTOAN = trangThaiThanhToan;
             }
 
             if (!string.IsNullOrEmpty(maGiaoDich))
@@ -224,10 +246,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
         public Tuple<decimal, decimal, decimal> CalculatePrice(LICHCHIEU lichChieu, List<GHE> gheList, KHUYENMAI khuyenMai)
         {
+            if (lichChieu == null || gheList == null)
+            {
+                return new Tuple<decimal, decimal, decimal>(0m, 0m, 0m);
+            }
+
             decimal tongTienGoc = 0;
             foreach (var ghe in gheList)
             {
-                tongTienGoc += (ghe.LOAIGHE.GIATVE) + (lichChieu.GIATVE_PHUTROI ?? 0);
+                decimal giaLoaiGhe = ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m;
+                tongTienGoc += giaLoaiGhe + (lichChieu.GIATVE_PHUTROI ?? 0);
             }
 
             decimal soTienGiam = 0;
@@ -256,7 +284,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             string holderId = null,
             string phuongThucThanhToan = "TaiQuay")
         {
-            if (khachHang == null || lichChieu == null || gheList == null || !gheList.Any())
+            if (lichChieu == null || gheList == null || !gheList.Any())
             {
                 throw new ArgumentException("Thông tin đơn hàng không hợp lệ.");
             }
@@ -266,7 +294,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 throw new InvalidOperationException($"Mỗi giao dịch chỉ được đặt tối đa {SeatHoldService.MAX_SEATS_PER_BOOKING} ghế.");
             }
 
-            string maKhach = khachHang.MA_KHACHHANG.Trim();
+            string maKhach = (khachHang != null && !string.IsNullOrEmpty(khachHang.MA_KHACHHANG))
+                ? khachHang.MA_KHACHHANG.Trim()
+                : null;
             string maLichChieu = lichChieu.MA_LICHCHIEU.Trim();
 
             // Chốt chặn cuối cùng ở Database bằng DbContextTransaction Serializable
@@ -287,6 +317,16 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                         throw new InvalidOperationException($"Rất tiếc! Ghế [{string.Join(", ", bookedSeats)}] vừa được giao dịch khác hoàn tất thanh toán trước bạn một tích tắc. Đơn hàng đã bị hủy để tránh đặt trùng.");
                     }
 
+                    // Xóa các bản ghi vé đã hủy trước đó của cùng suất/ghế để không vi phạm UQ_GHE_LICH khi đặt lại
+                    var staleCancelledVEs = db.VEs
+                        .Where(v => v.MA_LICHCHIEU.Trim() == maLichChieu && seatIds.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI == "Đã hủy")
+                        .ToList();
+                    if (staleCancelledVEs.Any())
+                    {
+                        db.VEs.RemoveRange(staleCancelledVEs);
+                        db.SaveChanges();
+                    }
+
                     // 2. Tạo mã đơn hàng mới
                     var allDhIds = db.DONHANGs.Select(d => d.MA_DONHANG).ToList();
                     int maxDhId = 0;
@@ -303,7 +343,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     }
                     string maDonHang = "DH" + (maxDhId + 1).ToString("D3");
 
-                    decimal tongTienVe = gheList.Sum(g => (g.LOAIGHE.GIATVE) + (lichChieu.GIATVE_PHUTROI ?? 0m));
+                    decimal tongTienVe = gheList.Sum(g => (g.LOAIGHE != null ? g.LOAIGHE.GIATVE : 0m) + (lichChieu.GIATVE_PHUTROI ?? 0m));
                     decimal tienMonAn = 0m;
                     var chiTietBapNuocList = new List<CHITIET_BAPNUOC>();
 
@@ -423,7 +463,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
                     foreach (var ghe in gheList)
                     {
-                        decimal giaGhe = (ghe.LOAIGHE.GIATVE) + (lichChieu.GIATVE_PHUTROI ?? 0m);
+                        decimal giaGhe = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + (lichChieu.GIATVE_PHUTROI ?? 0m);
                         maxVeId++;
                         string maVeMoi = "VE" + maxVeId.ToString("D3");
 
@@ -457,7 +497,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     if (!isOnlinePayment)
                     {
                         string hId = !string.IsNullOrEmpty(holderId) ? holderId : maKhach;
-                        SeatHoldService.Instance.ReleaseSeats(maLichChieu, hId);
+                        if (!string.IsNullOrEmpty(hId))
+                        {
+                            SeatHoldService.Instance.ReleaseSeats(maLichChieu, hId);
+                        }
                     }
 
                     return donHang;
