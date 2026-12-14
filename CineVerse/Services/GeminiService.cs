@@ -25,7 +25,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             if (string.IsNullOrWhiteSpace(model))
             {
-                model = "gemini-2.0-flash";
+                model = "gemini-3.1-flash-lite";
             }
 
             string prompt =
