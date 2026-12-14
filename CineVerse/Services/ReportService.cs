@@ -163,14 +163,19 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             result.TotalFnBRevenue = orders.Sum(o => o.TIENMONAN);
             result.TotalTicketsSold = orders.SelectMany(o => o.VEs).Count(v => v.TRANGTHAI != "Đã hủy");
 
-            // Biểu đồ 1: Doanh thu vé vs bắp nước theo từng ngày
-            int daySpan = (int)(endDate.Date - startDate.Date).TotalDays;
-            if (daySpan > 60) daySpan = 60; // Giới hạn tối đa 60 mốc nếu chọn "all"
+            // Biểu đồ 1: Doanh thu vé vs bắp nước theo từng ngày (nếu chọn "all" thì hiển thị 60 ngày gần nhất)
+            DateTime chartStart = startDate.Date;
+            int daySpan = (int)(endDate.Date - chartStart).TotalDays;
+            if (daySpan > 60)
+            {
+                daySpan = 60;
+                chartStart = endDate.Date.AddDays(-60);
+            }
             if (daySpan < 0) daySpan = 0;
 
             for (int i = 0; i <= daySpan; i++)
             {
-                var curDate = startDate.Date.AddDays(i);
+                var curDate = chartStart.AddDays(i);
                 if (curDate > endDate) break;
 
                 string label = curDate.ToString("dd/MM");
@@ -236,7 +241,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             // Biểu đồ 3A: Tỷ trọng doanh thu theo Cụm rạp
             var cinemaGrouped = orders
-                .Where(o => o.LICHCHIEU.PHONGCHIEU.RAPCHIEU != null)
+                .Where(o => o.LICHCHIEU != null && o.LICHCHIEU.PHONGCHIEU != null && o.LICHCHIEU.PHONGCHIEU.RAPCHIEU != null)
                 .GroupBy(o => o.LICHCHIEU.PHONGCHIEU.RAPCHIEU.TEN_RAP)
                 .ToList();
 
@@ -334,11 +339,11 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 {
                     MaDonHang = d.MA_DONHANG.Trim(),
                     NgayDat = d.NGAYDAT,
-                    TenKhachHang = d.KHACHHANG.TAIKHOAN.HOTEN ?? "Khách vãng lai",
-                    SoDienThoai = d.KHACHHANG.TAIKHOAN.SDT ?? "",
-                    TenPhim = d.LICHCHIEU.PHIM.TEN_PHIM ?? "",
-                    TenRap = d.LICHCHIEU.PHONGCHIEU.RAPCHIEU.TEN_RAP ?? "",
-                    TenPhong = d.LICHCHIEU.PHONGCHIEU.TEN_PHONG ?? "",
+                    TenKhachHang = d.KHACHHANG?.TAIKHOAN?.HOTEN ?? "Khách vãng lai",
+                    SoDienThoai = d.KHACHHANG?.TAIKHOAN?.SDT ?? "",
+                    TenPhim = d.LICHCHIEU?.PHIM?.TEN_PHIM ?? "",
+                    TenRap = d.LICHCHIEU?.PHONGCHIEU?.RAPCHIEU?.TEN_RAP ?? "",
+                    TenPhong = d.LICHCHIEU?.PHONGCHIEU?.TEN_PHONG ?? "",
                     GioChieu = d.LICHCHIEU != null && d.LICHCHIEU.KHUNGGIO != null ? d.LICHCHIEU.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "",
                     SoVe = d.VEs.Count,
                     DanhSachGhe = dsGhe,

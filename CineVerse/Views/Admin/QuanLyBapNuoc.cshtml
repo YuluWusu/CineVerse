@@ -192,7 +192,7 @@
                                         <a href="@Url.Action("SuaBapNuoc", "Admin", new { id = item.MA_SANPHAM.Trim() })" class="btn btn-sm btn-outline-info" title="Chỉnh sửa">
                                             <i class="bi bi-pencil-square"></i>
                                         </a>
-                                        <form method="post" action="@Url.Action("XoaBapNuoc", "Admin")" onsubmit="return confirm('Bạn có chắc chắn muốn xóa/ngừng bán sản phẩm @item.TEN_SANPHAM?');" style="display:inline;">
+                                        <form method="post" action="@Url.Action("XoaBapNuoc", "Admin")" onsubmit="return confirm('Bạn có chắc chắn muốn xóa/ngừng bán sản phẩm @HttpUtility.JavaScriptStringEncode(item.TEN_SANPHAM ?? "")?');" style="display:inline;">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@item.MA_SANPHAM.Trim()" />
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa">
