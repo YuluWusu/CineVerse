@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Entity;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
-using System.Data.Entity;
+using DoAn_QuanLyVeXemPhimTrucTiep.Controllers.Api;
+using DoAn_QuanLyVeXemPhimTrucTiep.Filters;
 using DoAn_QuanLyVeXemPhimTrucTiep.Models;
 
 namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
@@ -303,5 +305,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
             base.Dispose(disposing);
         }
+
+     
     }
 }

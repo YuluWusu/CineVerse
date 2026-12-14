@@ -5,6 +5,8 @@
     var search = ViewBag.Search as string;
     var ttThanhToan = ViewBag.TrangThaiThanhToan as string;
     var ttSoatVe = ViewBag.TrangThaiSoatVe as string;
+    var coLocThanhToan = !string.IsNullOrWhiteSpace(ttThanhToan) && ttThanhToan != "TatCa";
+    var coLocSoatVe = !string.IsNullOrWhiteSpace(ttSoatVe) && ttSoatVe != "TatCa";
 }
 
 <style>
@@ -74,6 +76,28 @@
                 </a>
             </div>
         </form>
+        <div class="text-muted small mt-3">
+            Để lọc theo một điều kiện, nhập hoặc chọn điều kiện đó và để các ô còn lại ở Tất cả.
+            Khi chọn nhiều điều kiện, đơn hàng phải thỏa tất cả điều kiện đã chọn.
+        </div>
+        @if (!string.IsNullOrWhiteSpace(search) || coLocThanhToan || coLocSoatVe)
+        {
+            <div class="small mt-2">
+                <span class="text-muted">Đang lọc:</span>
+                @if (!string.IsNullOrWhiteSpace(search))
+                {
+                    <span class="badge bg-secondary me-1">Tìm kiếm: @search</span>
+                }
+                @if (coLocThanhToan)
+                {
+                    <span class="badge bg-secondary me-1">Thanh toán: @(ttThanhToan == "DaThanhToan" ? "Đã thanh toán" : ttThanhToan == "ChuaThanhToan" ? "Chưa thanh toán" : ttThanhToan == "ChoXacNhan" ? "Chờ xác nhận" : ttThanhToan == "DaHuy" ? "Đã hủy" : ttThanhToan)</span>
+                }
+                @if (coLocSoatVe)
+                {
+                    <span class="badge bg-secondary me-1">Soát vé: @(ttSoatVe == "DaSoatVe" ? "Đã soát vé" : ttSoatVe == "ChuaSoatVe" ? "Chưa soát vé" : ttSoatVe)</span>
+                }
+            </div>
+        }
     </div>
 </div>
 
@@ -119,6 +143,15 @@
                         {
                             var lc = item.LICHCHIEU;
                             var kh = item.KHACHHANG;
+                            var trangThaiThanhToan = (item.TRANGTHAITHANHTOAN ?? "").Trim();
+                            if (string.IsNullOrEmpty(trangThaiThanhToan))
+                            {
+                                trangThaiThanhToan = (item.TRANGTHAI ?? "").Trim();
+                            }
+                            if (trangThaiThanhToan == "ChoThanhToan")
+                            {
+                                trangThaiThanhToan = "ChuaThanhToan";
+                            }
                             var listGhe = item.VEs != null ? item.VEs.Select(v => (v.GHE != null && v.GHE.SOGHE != null) ? v.GHE.SOGHE : v.MA_GHE).ToList() : new List<string>();
                             string collapseId = "collapseDH_" + item.MA_DONHANG.Replace("-", "_");
 
@@ -180,10 +213,14 @@
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="maDonHang" value="@item.MA_DONHANG" />
                                         <select name="trangThaiThanhToan" class="adm-select" style="font-size: 11.5px; padding: 4px 8px; width: 135px;" onchange="this.form.submit()">
-                                            <option value="DaThanhToan" @(item.TRANGTHAITHANHTOAN == "DaThanhToan" ? "selected" : "")>✔ Đã thanh toán</option>
-                                            <option value="ChuaThanhToan" @(item.TRANGTHAITHANHTOAN == "ChuaThanhToan" ? "selected" : "")>⏳ Chưa thanh toán</option>
-                                            <option value="ChoXacNhan" @(item.TRANGTHAITHANHTOAN == "ChoXacNhan" ? "selected" : "")>⌛ Chờ xác nhận</option>
-                                            <option value="DaHuy" @(item.TRANGTHAITHANHTOAN == "DaHuy" ? "selected" : "")>✖ Đã hủy</option>
+                                            @if (trangThaiThanhToan != "DaThanhToan" && trangThaiThanhToan != "ChuaThanhToan" && trangThaiThanhToan != "ChoXacNhan" && trangThaiThanhToan != "DaHuy")
+                                            {
+                                                <option value="" selected disabled>Chưa rõ trạng thái</option>
+                                            }
+                                            <option value="DaThanhToan" @(trangThaiThanhToan == "DaThanhToan" ? "selected" : "")>✔ Đã thanh toán</option>
+                                            <option value="ChuaThanhToan" @(trangThaiThanhToan == "ChuaThanhToan" ? "selected" : "")>⏳ Chưa thanh toán</option>
+                                            <option value="ChoXacNhan" @(trangThaiThanhToan == "ChoXacNhan" ? "selected" : "")>⌛ Chờ xác nhận</option>
+                                            <option value="DaHuy" @(trangThaiThanhToan == "DaHuy" ? "selected" : "")>✖ Đã hủy</option>
                                         </select>
                                     </form>
                                 </td>
@@ -193,8 +230,8 @@
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="maDonHang" value="@item.MA_DONHANG" />
                                         <select name="trangThaiSoatVe" class="adm-select" style="font-size: 11.5px; padding: 4px 8px; width: 135px;" onchange="this.form.submit()">
-                                            <option value="ChuaSoatVe" @(item.TRANGTHAISOATVE == "ChuaSoatVe" || string.IsNullOrEmpty(item.TRANGTHAISOATVE) ? "selected" : "")>Chưa soát vé</option>
-                                            <option value="DaSoatVe" @(item.TRANGTHAISOATVE == "DaSoatVe" ? "selected" : "")>✔ Đã soát vé</option>
+                                            <option value="ChuaSoatVe" @(!string.Equals((item.TRANGTHAISOATVE ?? "").Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase) ? "selected" : "")>Chưa soát vé</option>
+                                            <option value="DaSoatVe" @(string.Equals((item.TRANGTHAISOATVE ?? "").Trim(), "DaSoatVe", StringComparison.OrdinalIgnoreCase) ? "selected" : "")>✔ Đã soát vé</option>
                                         </select>
                                     </form>
                                     @if (item.THOIGIANCHECKIN.HasValue)

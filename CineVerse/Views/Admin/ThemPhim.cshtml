@@ -80,6 +80,7 @@
         <div class="adm-card-body">
             <form action="/Admin/ThemPhim" method="post" enctype="multipart/form-data">
                 @Html.AntiForgeryToken()
+                @Html.ValidationSummary(false, "Vui lòng kiểm tra thông tin:", new { @class = "text-danger" })
 
                 <!-- THÔNG TIN CHÍNH -->
                 <div style="display:grid;grid-template-columns:1fr auto auto;gap:16px;margin-bottom:20px">
@@ -93,7 +94,7 @@
                     </div>
                     <div class="adm-form-group" style="margin:0;width:170px">
                         <label class="adm-form-label">Ngày khởi chiếu</label>
-                        <input type="date" name="NGAYKHOICHIEU" class="adm-input" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        <input type="date" name="NGAYKHOICHIEU" required class="adm-input" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
                     </div>
                 </div>
 
@@ -101,11 +102,11 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
                     <div class="adm-form-group" style="margin:0">
                         <label class="adm-form-label">Đạo diễn</label>
-                        <input type="text" name="DAO_DIEN" class="adm-input" placeholder="Ví dụ: Christopher Nolan, James Cameron..." />
+                        <input type="text" name="DAO_DIEN" required class="adm-input" placeholder="Ví dụ: Christopher Nolan, James Cameron..." />
                     </div>
                     <div class="adm-form-group" style="margin:0">
                         <label class="adm-form-label">Diễn viên</label>
-                        <input type="text" name="DIEN_VIEN" class="adm-input" placeholder="Cách nhau bằng dấu phẩy (Cillian Murphy, Emily Blunt...)" />
+                        <input type="text" name="DIEN_VIEN" required class="adm-input" placeholder="Cách nhau bằng dấu phẩy (Cillian Murphy, Emily Blunt...)" />
                     </div>
                 </div>
 
@@ -213,7 +214,7 @@
                             <img id="posterPreview" src="https://placehold.co/140x210/161622/888?text=Ch%C6%B0a+ch%E1%BB%8Dn+%E1%BA%A3nh" alt="Preview" />
                         </div>
                         <div style="flex:1;">
-                            <input type="file" name="fileUpload" accept="image/*" class="adm-file-input" id="posterInput" />
+                            <input type="file" name="fileUpload" accept="image/*" class="adm-file-input" id="posterInput" required />
                             <div class="text-muted small mt-2">
                                 <i class="bi bi-info-circle me-1"></i> Hỗ trợ định dạng: JPG, PNG, WEBP. Tỉ lệ chuẩn 2:3.
                             </div>
@@ -224,7 +225,7 @@
                 <!-- MÔ TẢ NỘI DUNG -->
                 <div class="adm-form-group" style="margin-bottom:24px;">
                     <label class="adm-form-label">Mô tả tóm tắt nội dung phim</label>
-                    <textarea name="MOTA" class="adm-textarea" rows="4" placeholder="Nhập phần tóm tắt nội dung chính của bộ phim..."></textarea>
+                    <textarea name="MOTA" required class="adm-textarea" rows="4" placeholder="Nhập phần tóm tắt nội dung chính của bộ phim..."></textarea>
                 </div>
 
                 <div style="display:flex;gap:12px;margin-top:12px;">
@@ -240,6 +241,12 @@
 
 @section Scripts {
     <script>
+        document.querySelector('form').addEventListener('submit', function (event) {
+            if (!document.querySelector('input[name=selectedTheLoais]:checked')) {
+                event.preventDefault();
+                alert('Vui lòng chọn ít nhất một thể loại phim.');
+            }
+        });
         document.getElementById('posterInput').addEventListener('change', function () {
             const file = this.files[0];
             if (!file) return;

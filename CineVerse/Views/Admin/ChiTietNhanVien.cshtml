@@ -17,9 +17,9 @@
             <i class="bi bi-person-lines-fill text-warning me-2"></i>Hồ sơ &amp; Lịch sử Vận hành của Nhân viên
         </h5>
         <div class="text-muted small">
-            Nhân viên: <strong class="text-white">@(tk != null && !string.IsNullOrEmpty(tk.HOTEN) ? tk.HOTEN : Model.MA_NHANVIEN.Trim())</strong> &bull;
+            Nhân viên: <strong class="text-white">@(tk != null ? tk.HOTEN : "Chưa có tài khoản")</strong> &bull;
             Mã: <span class="font-monospace text-warning fw-bold">@Model.MA_NHANVIEN.Trim()</span> &bull;
-            Rạp: <span class="badge bg-secondary">@(Model.RAPCHIEU != null && !string.IsNullOrEmpty(Model.RAPCHIEU.TEN_RAP) ? Model.RAPCHIEU.TEN_RAP : "Chưa gán")</span>
+            Rạp: <span class="badge bg-secondary">@(Model.RAPCHIEU != null ? Model.RAPCHIEU.TEN_RAP : "Chưa gán")</span>
         </div>
     </div>
     <div class="d-flex gap-2">
@@ -105,8 +105,8 @@
                                     <td><strong class="text-warning font-monospace">@d.MA_DONHANG.Trim()</strong></td>
                                     <td style="font-size:12px;">@d.NGAYDAT.ToString("dd/MM/yyyy HH:mm")</td>
                                     <td>
-                                        <strong>@(d.LICHCHIEU != null && d.LICHCHIEU.PHIM != null ? d.LICHCHIEU.PHIM.TEN_PHIM : "---")</strong><br />
-                                        <span class="text-muted" style="font-size:11px;">@(d.LICHCHIEU != null && d.LICHCHIEU.KHUNGGIO != null ? d.LICHCHIEU.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "--:--")</span>
+                                        <strong>@(d.LICHCHIEU != null && d.LICHCHIEU.PHIM != null ? d.LICHCHIEU.PHIM.TEN_PHIM : "Không có thông tin phim")</strong><br />
+                                        <span class="text-muted" style="font-size:11px;">@(d.LICHCHIEU != null && d.LICHCHIEU.KHUNGGIO != null ? d.LICHCHIEU.KHUNGGIO.GIOBATDAU.ToString(@"hh\:mm") : "---")</span>
                                     </td>
                                     <td><span class="badge bg-secondary">@d.VEs.Count vé</span></td>
                                     <td class="font-monospace text-success fw-bold">@d.TONGTIEN.ToString("#,##0") đ</td>
@@ -157,14 +157,14 @@
                                     <td><span class="font-monospace text-warning fw-bold">@(s.MACHECKIN ?? s.MA_DONHANG)</span></td>
                                     <td><span class="font-monospace text-light">@s.MA_DONHANG.Trim()</span></td>
                                     <td>
-                                        <strong>@(s.LICHCHIEU != null && s.LICHCHIEU.PHIM != null ? s.LICHCHIEU.PHIM.TEN_PHIM : "---")</strong><br />
+                                        <strong>@(s.LICHCHIEU != null && s.LICHCHIEU.PHIM != null ? s.LICHCHIEU.PHIM.TEN_PHIM : "Không có thông tin phim")</strong><br />
                                         <span class="text-muted" style="font-size:11px;">@(s.LICHCHIEU != null && s.LICHCHIEU.PHONGCHIEU != null ? s.LICHCHIEU.PHONGCHIEU.TEN_PHONG : "---")</span>
                                     </td>
                                     <td>
-                                        <span class="text-light fw-bold">@(s.VEs != null ? string.Join(", ", s.VEs.Select(v => v.GHE != null && !string.IsNullOrEmpty(v.GHE.SOGHE) ? v.GHE.SOGHE.Trim() : (v.MA_GHE ?? "").Trim())) : "")</span>
+                                        <span class="text-light fw-bold">@string.Join(", ", s.VEs.Where(v => v.GHE != null && v.GHE.SOGHE != null).Select(v => v.GHE.SOGHE.Trim()))</span>
                                     </td>
                                     <td>
-                                        <span>@(s.KHACHHANG != null && !string.IsNullOrEmpty(s.KHACHHANG.HOTEN) ? s.KHACHHANG.HOTEN : "Khách vãng lai")</span>
+                                        <span>@(s.KHACHHANG != null ? (s.KHACHHANG.HOTEN ?? "Khách vãng lai") : "Khách vãng lai")</span>
                                     </td>
                                 </tr>
                             }

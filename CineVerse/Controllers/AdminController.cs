@@ -9,7 +9,7 @@ using System.IO;
 using System.Data.Entity;
 using DoAn_QuanLyVeXemPhimTrucTiep.Filters;
 using DoAn_QuanLyVeXemPhimTrucTiep.Helpers;
-
+using DoAn_QuanLyVeXemPhimTrucTiep.Controllers.Api;
 namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 {
     [PhanQuyen("ADMIN")]
@@ -23,6 +23,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         private readonly CustomerService customerService = new CustomerService();
         private readonly PromotionService promotionService = new PromotionService();
         private readonly FnBService _fnBService = new FnBService();
+        private readonly PhimAPIController api = new PhimAPIController();
 
         // GET: Admin/Index (Dashboard)
         public ActionResult Index()
@@ -128,15 +129,34 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         public ActionResult ThemPhim(PHIM phim, HttpPostedFileBase fileUpload, string[] selectedTheLoais)
         {
             if (string.IsNullOrWhiteSpace(phim.TEN_PHIM))
-                ModelState.AddModelError("TEN_PHIM", "Tên phim không được để trống.");
-            if (!phim.THOILUONG.HasValue || phim.THOILUONG.Value <= 0)
-                ModelState.AddModelError("THOILUONG", "Thời lượng phim phải lớn hơn 0 phút.");
+                ModelState.AddModelError("TEN_PHIM",
+                    "Tên phim không được để trống.");
 
+            if (!phim.THOILUONG.HasValue || phim.THOILUONG.Value <= 0)
+                ModelState.AddModelError("THOILUONG",
+                    "Thời lượng phim phải lớn hơn 0 phút.");
+
+            if (!phim.NGAYKHOICHIEU.HasValue) ModelState.AddModelError("NGAYKHOICHIEU", "Vui lòng chọn ngày khởi chiếu.");
+            if (string.IsNullOrWhiteSpace(phim.DAO_DIEN)) ModelState.AddModelError("DAO_DIEN", "Vui lòng nhập đạo diễn.");
+            if (string.IsNullOrWhiteSpace(phim.DIEN_VIEN)) ModelState.AddModelError("DIEN_VIEN", "Vui lòng nhập diễn viên.");
+            if (string.IsNullOrWhiteSpace(phim.MOTA)) ModelState.AddModelError("MOTA", "Vui lòng nhập mô tả phim.");
+            if (fileUpload == null || fileUpload.ContentLength == 0) ModelState.AddModelError("fileUpload", "Vui lòng chọn ảnh poster.");
+            var validGenreIds = movieService.GetAllGenres().Select(g => g.MA_THELOAI.Trim()).ToList();
+            if (selectedTheLoais == null || selectedTheLoais.Length == 0 || selectedTheLoais.Any(id => string.IsNullOrWhiteSpace(id) || !validGenreIds.Contains(id.Trim())))
+                ModelState.AddModelError("selectedTheLoais", "Vui lòng chọn ít nhất một thể loại hợp lệ.");
             var validAges = new[] { "P", "T13", "T16", "T18" };
-            if (string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) || !validAges.Contains(phim.GIOI_HAN_TUOI.Trim()))
+
+            if (string.IsNullOrWhiteSpace(phim.GIOI_HAN_TUOI) ||
+                !validAges.Contains(phim.GIOI_HAN_TUOI.Trim()))
                 phim.GIOI_HAN_TUOI = "P";
-            var validStatuses = new[] { "Đang chiếu", "Sắp chiếu", "Ngừng chiếu" };
-            if (string.IsNullOrWhiteSpace(phim.TRANGTHAI) || !validStatuses.Contains(phim.TRANGTHAI.Trim()))
+
+            var validStatuses = new[]
+            {
+                 "Đang chiếu", "Sắp chiếu", "Ngừng chiếu"
+                  };
+
+            if (string.IsNullOrWhiteSpace(phim.TRANGTHAI) ||
+                !validStatuses.Contains(phim.TRANGTHAI.Trim()))
                 phim.TRANGTHAI = "Đang chiếu";
 
             if (ModelState.IsValid)
@@ -147,108 +167,108 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 if (fileUpload != null && fileUpload.ContentLength > 0)
                 {
                     var fileName = Path.GetFileName(fileUpload.FileName);
-                    var path = Path.Combine(Server.MapPath("~/Content/HinhAnh/"), fileName);
+
+                    var path = Path.Combine(
+                        Server.MapPath("~/Content/HinhAnh/"), fileName);
+
                     fileUpload.SaveAs(path);
+
                     phim.POSTER = fileName;
                 }
 
-                using (var context = new QL_VEPHIMEntities())
+                int ketQua = api.InsertNewPhim(phim, selectedTheLoais);
+
+                if (ketQua == 1)
                 {
-                    context.PHIMs.Add(phim);
-                    if (selectedTheLoais != null && selectedTheLoais.Length > 0)
-                    {
-                        foreach (var maTl in selectedTheLoais)
-                        {
-                            var cleanTl = (maTl ?? "").Trim();
-                            var tl = context.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == cleanTl);
-                            if (tl != null) phim.THELOAIs.Add(tl);
-                        }
-                    }
-                    context.SaveChanges();
+                    TempData["Success"] = "Thêm phim thành công!";
+                    return RedirectToAction("QuanLyPhim");
                 }
 
-                TempData["Success"] = $"Thêm mới phim '{phim.TEN_PHIM}' thành công!";
-                return RedirectToAction("QuanLyPhim");
+                ModelState.AddModelError("", "Thêm phim thất bại!");
             }
+
             ViewBag.TheLoais = movieService.GetAllGenres();
+
             return View(phim);
         }
 
+
+        [HttpGet]
         public ActionResult SuaPhim(string id)
         {
-            if (string.IsNullOrEmpty(id)) return HttpNotFound();
-            string cleanId = id.Trim();
-            using (var context = new QL_VEPHIMEntities())
+            if (string.IsNullOrWhiteSpace(id))
             {
-                var phim = context.PHIMs.Include(p => p.THELOAIs).FirstOrDefault(p => p.MA_PHIM.Trim() == cleanId);
-                if (phim == null) return HttpNotFound();
-
-                ViewBag.Title = "Sửa Thông Tin Phim";
-                ViewBag.TheLoais = context.THELOAIs.OrderBy(t => t.TEN_THELOAI).ToList();
-                ViewBag.SelectedTheLoaiIds = phim.THELOAIs.Select(t => t.MA_THELOAI.Trim()).ToList();
-                return View(phim);
+                return RedirectToAction("QuanLyPhim");
             }
+
+            var phim = movieService.GetMovieById(id.Trim());
+
+            if (phim == null)
+            {
+                return HttpNotFound("Không tìm thấy phim cần sửa.");
+            }
+
+            ViewBag.Title = "Sửa phim";
+            ViewBag.TheLoais = movieService.GetAllGenres();
+
+            ViewBag.SelectedTheLoaiIds = phim.THELOAIs
+                .Select(t => t.MA_THELOAI.Trim())
+                .ToList();
+
+            return View(phim);
         }
 
         [HttpPost]
         [ValidateInput(false)]
         [ValidateAntiForgeryToken]
-        public ActionResult SuaPhim(PHIM phim, HttpPostedFileBase fileUpload, string[] selectedTheLoais)
+        public ActionResult SuaPhim(PHIM phim,  HttpPostedFileBase fileUpload, string[] selectedTheLoais)
         {
             if (string.IsNullOrWhiteSpace(phim.TEN_PHIM))
-                ModelState.AddModelError("TEN_PHIM", "Tên phim không được để trống.");
+                ModelState.AddModelError("TEN_PHIM",
+                    "Tên phim không được để trống.");
+
             if (!phim.THOILUONG.HasValue || phim.THOILUONG.Value <= 0)
-                ModelState.AddModelError("THOILUONG", "Thời lượng phim phải lớn hơn 0 phút.");
+                ModelState.AddModelError("THOILUONG",
+                    "Thời lượng phim phải lớn hơn 0 phút.");
 
             if (ModelState.IsValid)
             {
-                string cleanId = (phim.MA_PHIM ?? "").Trim();
-                using (var context = new QL_VEPHIMEntities())
+                phim.MA_PHIM = (phim.MA_PHIM ?? "").Trim();
+                phim.TEN_PHIM = phim.TEN_PHIM.Trim();
+
+                // Không có ảnh mới thì API giữ nguyên ảnh cũ
+                phim.POSTER = null;
+
+                if (fileUpload != null && fileUpload.ContentLength > 0)
                 {
-                    var p = context.PHIMs.Include(x => x.THELOAIs).FirstOrDefault(x => x.MA_PHIM.Trim() == cleanId);
-                    if (p != null)
-                    {
-                        p.TEN_PHIM = phim.TEN_PHIM.Trim();
-                        p.THOILUONG = phim.THOILUONG;
-                        p.NGAYKHOICHIEU = phim.NGAYKHOICHIEU;
-                        p.MOTA = phim.MOTA;
-                        p.DAO_DIEN = phim.DAO_DIEN;
-                        p.DIEN_VIEN = phim.DIEN_VIEN;
-                        p.GIOI_HAN_TUOI = phim.GIOI_HAN_TUOI;
-                        p.TRANGTHAI = phim.TRANGTHAI;
+                    var fileName = Path.GetFileName(fileUpload.FileName);
 
-                        if (fileUpload != null && fileUpload.ContentLength > 0)
-                        {
-                            var fileName = Path.GetFileName(fileUpload.FileName);
-                            var path = Path.Combine(Server.MapPath("~/Content/HinhAnh/"), fileName);
-                            fileUpload.SaveAs(path);
-                            p.POSTER = fileName;
-                        }
+                    var path = Path.Combine(
+                        Server.MapPath("~/Content/HinhAnh/"), fileName);
 
-                        // Cập nhật danh sách thể loại N-N từ Checkbox
-                        p.THELOAIs.Clear();
-                        if (selectedTheLoais != null && selectedTheLoais.Length > 0)
-                        {
-                            foreach (var maTl in selectedTheLoais)
-                            {
-                                var cleanTl = (maTl ?? "").Trim();
-                                var tl = context.THELOAIs.FirstOrDefault(t => t.MA_THELOAI.Trim() == cleanTl);
-                                if (tl != null) p.THELOAIs.Add(tl);
-                            }
-                        }
+                    fileUpload.SaveAs(path);
 
-                        context.SaveChanges();
-                        TempData["Success"] = $"Cập nhật phim '{p.TEN_PHIM}' thành công!";
-                        return RedirectToAction("QuanLyPhim");
-                    }
+                    phim.POSTER = fileName;
                 }
+
+                // Gọi hàm cập nhật phim bên API
+                int ketQua = api.UpdatePhim(phim, selectedTheLoais);
+
+                if (ketQua == 1)
+                {
+                    TempData["Success"] = "Cập nhật phim thành công!";
+                    return RedirectToAction("QuanLyPhim");
+                }
+
+                ModelState.AddModelError("", "Cập nhật phim thất bại!");
             }
 
-            using (var context = new QL_VEPHIMEntities())
-            {
-                ViewBag.TheLoais = context.THELOAIs.OrderBy(t => t.TEN_THELOAI).ToList();
-                ViewBag.SelectedTheLoaiIds = selectedTheLoais != null ? selectedTheLoais.ToList() : new List<string>();
-            }
+            ViewBag.TheLoais = movieService.GetAllGenres();
+
+            ViewBag.SelectedTheLoaiIds = selectedTheLoais != null
+                ? selectedTheLoais.ToList()
+                : new List<string>();
+
             return View(phim);
         }
 
@@ -259,17 +279,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             if (string.IsNullOrWhiteSpace(id))
             {
                 TempData["Error"] = "Mã phim không hợp lệ.";
+
                 return RedirectToAction("QuanLyPhim");
             }
 
-            string cleanId = id.Trim();
-            if (movieService.DeleteMovie(cleanId, out string error))
+            // Gọi hàm xóa phim bên API
+            int ketQua = api.DeletePhim(id.Trim());
+
+            if (ketQua == 1)
             {
-                TempData["Success"] = "Đã xóa phim thành công!";
+                TempData["Success"] = "Đã chuyển phim sang Ngừng chiếu!";
             }
             else
             {
-                TempData["Error"] = error ?? "Không thể xóa phim.";
+                TempData["Error"] = "Xóa phim thất bại!";
             }
 
             return RedirectToAction("QuanLyPhim");
@@ -622,6 +645,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         // ========================= QUẢN LÝ ĐƠN HÀNG (TIÊU CHÍ BAREM 0.5đ) =========================
+        private static string NormalizeOrderSearch(string value)
+        {
+            var text = (value ?? "").Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+            return new string(text.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                .Select(c => c == 'đ' ? 'd' : c).ToArray()).Normalize(System.Text.NormalizationForm.FormC);
+        }
         public ActionResult QuanLyDonHang(string search, string trangThaiThanhToan, string trangThaiSoatVe)
         {
             ViewBag.Title = "Quản lý Đơn hàng";
@@ -641,25 +670,36 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     .Include(d => d.CHITIET_BAPNUOC.Select(c => c.BAPNUOC))
                     .AsQueryable();
 
-                if (!string.IsNullOrWhiteSpace(search))
-                {
-                    string kw = search.Trim();
-                    query = query.Where(d => d.MA_DONHANG.Contains(kw)
-                                          || (d.MACHECKIN != null && d.MACHECKIN.Contains(kw))
-                                          || (d.KHACHHANG != null && d.KHACHHANG.TAIKHOAN != null && (d.KHACHHANG.TAIKHOAN.HOTEN.Contains(kw) || d.KHACHHANG.TAIKHOAN.SDT.Contains(kw))));
-                }
-
                 if (!string.IsNullOrWhiteSpace(trangThaiThanhToan) && trangThaiThanhToan != "TatCa")
                 {
-                    query = query.Where(d => d.TRANGTHAITHANHTOAN == trangThaiThanhToan);
+                    if (trangThaiThanhToan == "DaThanhToan" || trangThaiThanhToan == "DaHuy")
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && d.TRANGTHAI.Trim() == trangThaiThanhToan));
+                    else if (trangThaiThanhToan == "ChuaThanhToan")
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && (d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan || d.TRANGTHAITHANHTOAN.Trim() == "ChoThanhToan")) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && (d.TRANGTHAI.Trim() == "ChoThanhToan" || d.TRANGTHAI.Trim() == "ChuaThanhToan")));
+                    else
+                        query = query.Where(d => (d.TRANGTHAITHANHTOAN != null && d.TRANGTHAITHANHTOAN.Trim() == trangThaiThanhToan) ||
+                            ((d.TRANGTHAITHANHTOAN == null || d.TRANGTHAITHANHTOAN.Trim() == "") && d.TRANGTHAI.Trim() == trangThaiThanhToan));
                 }
 
                 if (!string.IsNullOrWhiteSpace(trangThaiSoatVe) && trangThaiSoatVe != "TatCa")
                 {
-                    query = query.Where(d => d.TRANGTHAISOATVE == trangThaiSoatVe);
+                    if (trangThaiSoatVe == "ChuaSoatVe")
+                        query = query.Where(d => d.TRANGTHAISOATVE == null || d.TRANGTHAISOATVE.Trim() != "DaSoatVe");
+                    else
+                        query = query.Where(d => d.TRANGTHAISOATVE != null && d.TRANGTHAISOATVE.Trim() == trangThaiSoatVe);
                 }
 
                 var list = query.OrderByDescending(d => d.NGAYDAT).ToList();
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    string keyword = NormalizeOrderSearch(search);
+                    list = list.Where(d => NormalizeOrderSearch(d.MA_DONHANG).Contains(keyword)
+                        || NormalizeOrderSearch(d.MACHECKIN).Contains(keyword)
+                        || NormalizeOrderSearch(d.KHACHHANG != null ? d.KHACHHANG.HOTEN : null).Contains(keyword)
+                        || NormalizeOrderSearch(d.KHACHHANG != null ? d.KHACHHANG.SDT : null).Contains(keyword)).ToList();
+                }
                 return View(list);
             }
         }
@@ -876,8 +916,31 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult ThemKhuyenMai(KHUYENMAI km)
         {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = "Thông tin không hợp lệ. Vui lòng kiểm tra các trường số và ngày tháng.";
+                return View(km);
+            }
+            km.TEN_KM = (km.TEN_KM ?? "").Trim();
+            km.MA_CODE = (km.MA_CODE ?? "").Trim().ToUpperInvariant();
+            if (km.TEN_KM.Length > 100 || km.MA_CODE.Length > 20 || (km.MOTA != null && km.MOTA.Length > 200))
+            {
+                TempData["Error"] = "Tên tối đa 100 ký tự, mã tối đa 20 ký tự và mô tả tối đa 200 ký tự.";
+                return View(km);
+            }
+            if (km.NGAYBATDAU < new DateTime(1753, 1, 1) || km.NGAYKETTHUC < new DateTime(1753, 1, 1))
+            {
+                TempData["Error"] = "Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ.";
+                return View(km);
+            }
+            if (km.TRANGTHAI != "HoatDong" && km.TRANGTHAI != "TamDung")
+            {
+                TempData["Error"] = "Vui lòng chọn trạng thái hợp lệ.";
+                return View(km);
+            }
             if (string.IsNullOrWhiteSpace(km.TEN_KM) || string.IsNullOrWhiteSpace(km.MA_CODE))
             {
                 TempData["Error"] = "Vui lòng nhập đầy đủ tên và mã code khuyến mãi.";
@@ -1590,8 +1653,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 var donSoatVe = db.DONHANGs
                     .Include(d => d.LICHCHIEU.PHIM)
-                    .Include(d => d.LICHCHIEU.KHUNGGIO)
-                    .Include(d => d.VEs)
+                    .Include(d => d.LICHCHIEU.PHONGCHIEU)
+                    .Include(d => d.VEs.Select(v => v.GHE))
+                    .Include(d => d.KHACHHANG.TAIKHOAN)
                     .Where(d => d.MANV_SOATVE.Trim() == trimmed)
                     .OrderByDescending(d => d.THOIGIANCHECKIN)
                     .Take(50)
