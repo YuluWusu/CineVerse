@@ -103,18 +103,23 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         // ========================== THỜI GIAN SUẤT CHIẾU ==========================
         public static DateTime GioBatDau(LICHCHIEU lichChieu)
         {
-            return lichChieu.NGAYCHIEU.Date + lichChieu.KHUNGGIO.GIOBATDAU;
+            if (lichChieu == null) return DateTime.MinValue;
+            TimeSpan bd = lichChieu.KHUNGGIO != null ? lichChieu.KHUNGGIO.GIOBATDAU : TimeSpan.Zero;
+            return lichChieu.NGAYCHIEU.Date + bd;
         }
 
         public static DateTime GioKetThuc(LICHCHIEU lichChieu)
         {
+            if (lichChieu == null) return DateTime.MinValue;
             DateTime batDau = GioBatDau(lichChieu);
-            DateTime ketThuc = lichChieu.NGAYCHIEU.Date + lichChieu.KHUNGGIO.GIOKETTHUC;
+            TimeSpan kt = lichChieu.KHUNGGIO != null ? lichChieu.KHUNGGIO.GIOKETTHUC : TimeSpan.FromHours(2);
+            DateTime ketThuc = lichChieu.NGAYCHIEU.Date + kt;
             return ketThuc <= batDau ? ketThuc.AddDays(1) : ketThuc;
         }
 
         public static string GioChieu(LICHCHIEU lichChieu)
         {
+            if (lichChieu == null || lichChieu.KHUNGGIO == null) return "--:--";
             TimeSpan bd = lichChieu.KHUNGGIO.GIOBATDAU;
             TimeSpan kt = lichChieu.KHUNGGIO.GIOKETTHUC;
             return string.Format("{0:00}:{1:00} - {2:00}:{3:00}", bd.Hours, bd.Minutes, kt.Hours, kt.Minutes);
@@ -333,15 +338,19 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
         // ========================== BÁN VÉ TẠI QUẦY ==========================
         public List<string> GetBookedSeatIds(string maLichChieu)
         {
+            if (string.IsNullOrWhiteSpace(maLichChieu)) return new List<string>();
             string ma = maLichChieu.Trim();
-            return db.VEs.Where(v => v.MA_LICHCHIEU == ma).Select(v => v.MA_GHE).ToList()
+            return db.VEs.Where(v => v.MA_LICHCHIEU.Trim() == ma && v.TRANGTHAI != VeDaHuy)
+                .Select(v => v.MA_GHE).ToList()
+                .Where(g => !string.IsNullOrEmpty(g))
                 .Select(g => g.Trim()).ToList();
         }
 
         public List<GHE> GetSeatsByRoom(string maPhong)
         {
+            if (string.IsNullOrWhiteSpace(maPhong)) return new List<GHE>();
             string ma = maPhong.Trim();
-            return db.GHEs.Include(g => g.LOAIGHE).Where(g => g.MA_PHONG == ma).ToList();
+            return db.GHEs.Include(g => g.LOAIGHE).Where(g => g.MA_PHONG.Trim() == ma).ToList();
         }
 
         public List<MONAN> GetFoodMenu()
@@ -388,7 +397,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             string maLich = lichChieu.MA_LICHCHIEU.Trim();
             List<string> gheDaCoNguoi = db.VEs
-                .Where(v => v.MA_LICHCHIEU == maLich && dsMaGhe.Contains(v.MA_GHE))
+                .Where(v => v.MA_LICHCHIEU.Trim() == maLich && dsMaGhe.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI != VeDaHuy)
                 .Select(v => v.MA_GHE).ToList();
             if (gheDaCoNguoi.Count > 0)
             {
@@ -396,6 +405,14 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     .Where(g => gheDaCoNguoi.Any(x => x.Trim() == g.MA_GHE.Trim()))
                     .Select(g => g.SOGHE));
                 throw new LoiNghiepVuException("Ghế " + tenGhe + " đã có người đặt, vui lòng chọn ghế khác.");
+            }
+
+            var staleCancelledCounter = db.VEs
+                .Where(v => v.MA_LICHCHIEU.Trim() == maLich && dsMaGhe.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI == VeDaHuy)
+                .ToList();
+            if (staleCancelledCounter.Any())
+            {
+                db.VEs.RemoveRange(staleCancelledCounter);
             }
 
             var bookingService = new BookingService(db);
@@ -449,6 +466,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             int soDonHang = LaySoLonNhat(db.DONHANGs.Select(d => d.MA_DONHANG).ToList(), "DH") + 1;
             string maDonHang = "DH" + soDonHang.ToString("D3");
+            string maCheckIn = "CKI-" + maDonHang + "-" + Guid.NewGuid().ToString("N").Substring(0, 4).ToUpper();
 
             var donHang = new DONHANG
             {
@@ -462,7 +480,12 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 TIENMONAN = tienMonAn,
                 TIENGIAM = tienGiam,
                 TONGTIEN = tongTien,
-                TRANGTHAI = "DaThanhToan"
+                TRANGTHAI = "DaThanhToan",
+                PHUONGTHUCTHANHTOAN = "TaiQuay",
+                TRANGTHAITHANHTOAN = "DaThanhToan",
+                MACHECKIN = maCheckIn,
+                TRANGTHAISOATVE = "ChuaSoatVe",
+                TRANGTHAINHANBAPNUOC = "KhongCo"
             };
             db.DONHANGs.Add(donHang);
 
@@ -476,7 +499,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     MA_DONHANG = maDonHang,
                     MA_LICHCHIEU = maLich,
                     MA_GHE = ghe.MA_GHE.Trim(),
-                    DONGIA = ghe.LOAIGHE.GIATVE + (lichChieu.GIATVE_PHUTROI ?? 0),
+                    DONGIA = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + (lichChieu.GIATVE_PHUTROI ?? 0),
                     TRANGTHAI = VeDaThanhToan
                 });
             }
@@ -622,9 +645,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
             return new
             {
                 maLichChieu = lichChieu.MA_LICHCHIEU.Trim(),
-                tenPhim = lichChieu.PHIM.TEN_PHIM,
-                tenPhong = lichChieu.PHONGCHIEU.TEN_PHONG,
-                tenRap = lichChieu.PHONGCHIEU.RAPCHIEU.TEN_RAP,
+                tenPhim = lichChieu.PHIM != null ? lichChieu.PHIM.TEN_PHIM : "",
+                tenPhong = lichChieu.PHONGCHIEU != null ? lichChieu.PHONGCHIEU.TEN_PHONG : "",
+                tenRap = (lichChieu.PHONGCHIEU != null && lichChieu.PHONGCHIEU.RAPCHIEU != null) ? lichChieu.PHONGCHIEU.RAPCHIEU.TEN_RAP : "",
                 ngayChieu = lichChieu.NGAYCHIEU.ToString("dd/MM/yyyy"),
                 gioChieu = GioChieu(lichChieu),
                 dinhDang = "2D Phụ đề",
@@ -666,9 +689,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 {
                     found = true,
                     maKhachHang = khId,
-                    hoTen = kh.TAIKHOAN.HOTEN,
-                    sdt = kh.TAIKHOAN.SDT != null ? kh.TAIKHOAN.SDT.Trim() : sdt,
-                    email = kh.TAIKHOAN.EMAIL,
+                    hoTen = kh.TAIKHOAN != null ? kh.TAIKHOAN.HOTEN : "",
+                    sdt = (kh.TAIKHOAN != null && kh.TAIKHOAN.SDT != null) ? kh.TAIKHOAN.SDT.Trim() : sdt,
+                    email = kh.TAIKHOAN != null ? kh.TAIKHOAN.EMAIL : "",
                     hangThanhVien = string.IsNullOrWhiteSpace(kh.HANGTHANHVIEN) ? "Member" : kh.HANGTHANHVIEN.Trim(),
                     diemTichLuy = kh.DIEMTICHLUY,
                     soDonDaDat = soDonDaDat,
@@ -741,17 +764,21 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                 throw new LoiNghiepVuException("Ghế [" + tenGhe + "] đã có người đặt, vui lòng chọn lại ghế khác.");
             }
 
+            var staleCancelledPos = db.VEs
+                .Where(v => v.MA_LICHCHIEU.Trim() == maLich && dsMaGhe.Contains(v.MA_GHE.Trim()) && v.TRANGTHAI == VeDaHuy)
+                .ToList();
+            if (staleCancelledPos.Any())
+            {
+                db.VEs.RemoveRange(staleCancelledPos);
+            }
+
             var bookingService = new BookingService(db);
 
-            // Khách hàng: nếu có SĐT thì tìm hoặc tạo mới; nếu không thì dùng khách vãng lai
+            // Khách hàng: nếu có SĐT thì tìm hoặc tạo mới; nếu không có SĐT thì lưu khách vãng lai (null)
             KHACHHANG khachHang = null;
             if (!string.IsNullOrWhiteSpace(sdtKhach))
             {
                 khachHang = bookingService.GetOrCreateCustomer(hoTenKhach, sdtKhach, "");
-            }
-            else
-            {
-                khachHang = db.KHACHHANGs.FirstOrDefault(k => k.MA_KHACHHANG == "KH001") ?? db.KHACHHANGs.FirstOrDefault();
             }
 
             // Khuyến mãi
@@ -837,16 +864,22 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
                     MA_DONHANG = maDonHang,
                     MA_LICHCHIEU = maLich,
                     MA_GHE = ghe.MA_GHE.Trim(),
-                    DONGIA = ghe.LOAIGHE.GIATVE + (lichChieu.GIATVE_PHUTROI ?? 0),
+                    DONGIA = (ghe.LOAIGHE != null ? ghe.LOAIGHE.GIATVE : 0m) + (lichChieu.GIATVE_PHUTROI ?? 0),
                     TRANGTHAI = VeDaThanhToan
                 });
             }
 
             // Thêm chi tiết bắp nước
-            foreach (var ct in chiTietBapNuocList)
+            if (chiTietBapNuocList.Any())
             {
-                ct.MA_DONHANG = maDonHang;
-                db.CHITIET_BAPNUOC.Add(ct);
+                int soChiTiet = LaySoLonNhat(db.CHITIET_BAPNUOC.Select(c => c.MA_CHITIET).ToList(), "CTB");
+                foreach (var ct in chiTietBapNuocList)
+                {
+                    soChiTiet++;
+                    ct.MA_CHITIET = "CTB" + soChiTiet.ToString("D7");
+                    ct.MA_DONHANG = maDonHang;
+                    db.CHITIET_BAPNUOC.Add(ct);
+                }
             }
 
             // Cập nhật khuyến mãi
@@ -1030,6 +1063,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             var donHang = db.DONHANGs.Include(d => d.VEs).FirstOrDefault(d => d.MA_DONHANG.Trim() == trimmed);
             if (donHang == null) return false;
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy") return false;
+            if (donHang.TRANGTHAITHANHTOAN != "DaThanhToan" && donHang.TRANGTHAI != "DaThanhToan") return false;
+            if (string.Equals(donHang.TRANGTHAISOATVE != null ? donHang.TRANGTHAISOATVE.Trim() : "", "DaSoatVe", StringComparison.OrdinalIgnoreCase)) return false;
 
             donHang.TRANGTHAISOATVE = "DaSoatVe";
             donHang.THOIGIANCHECKIN = DateTime.Now;
@@ -1040,7 +1076,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             foreach (var ve in donHang.VEs)
             {
-                ve.TRANGTHAI = VeDaCheckIn;
+                if (ve.TRANGTHAI != VeDaHuy)
+                {
+                    ve.TRANGTHAI = VeDaCheckIn;
+                }
             }
 
             db.SaveChanges();
@@ -1054,6 +1093,8 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Services
 
             var donHang = db.DONHANGs.FirstOrDefault(d => d.MA_DONHANG.Trim() == trimmed);
             if (donHang == null) return false;
+            if (donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy") return false;
+            if (donHang.TRANGTHAINHANBAPNUOC == "KhongCo") return false;
 
             donHang.TRANGTHAINHANBAPNUOC = "DaNhan";
             db.SaveChanges();

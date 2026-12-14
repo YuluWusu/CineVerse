@@ -144,6 +144,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 if (string.IsNullOrEmpty(maRapXuLy))
                 {
                     var lc = staffService.GetSchedule(maLichChieu);
+                    if (lc == null || lc.PHONGCHIEU == null || string.IsNullOrEmpty(lc.PHONGCHIEU.MA_RAP))
+                    {
+                        return Json(new { success = false, message = "Không tìm thấy thông tin suất chiếu hoặc rạp." });
+                    }
                     maRapXuLy = lc.PHONGCHIEU.MA_RAP.Trim();
                 }
 
