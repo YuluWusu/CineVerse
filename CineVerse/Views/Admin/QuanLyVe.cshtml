@@ -83,12 +83,24 @@
                                     </select>
                                 </form>
                                 
-                                <form action="/Admin/XoaVe/@item.MA_VE" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa vé này (Sẽ khôi phục lại chỗ trống)?');">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn-icon del" title="Xóa vé">
-                                        <i class="bi bi-trash3"></i>
+                                @{
+                                    bool canDeleteTicket = item.TRANGTHAI != "Đã thanh toán" && item.TRANGTHAI != "Đã check-in";
+                                }
+                                @if (canDeleteTicket)
+                                {
+                                    <form action="/Admin/XoaVe/@item.MA_VE" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa vé chưa thanh toán/đã hủy này?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn-icon del" title="Xóa vé">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn-icon del" disabled style="opacity:0.4; cursor:not-allowed;" title="Không thể xóa vé đã thanh toán hoặc đã check-in. Vui lòng xử lý tại Quản lý Đơn hàng.">
+                                        <i class="bi bi-lock"></i>
                                     </button>
-                                </form>
+                                }
                             </td>
                         </tr>
                     }

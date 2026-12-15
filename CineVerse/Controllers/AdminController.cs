@@ -624,6 +624,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult CapNhatTrangThaiVe(string id, string status)
         {
             var validStatuses = new[] { "Đã đặt", "Đã thanh toán", "Đã check-in", "Đã hủy" };
@@ -632,15 +633,17 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 TempData["Error"] = "Trạng thái vé không hợp lệ.";
                 return RedirectToAction("QuanLyVe");
             }
-            ticketService.UpdateTicketStatus(id, status.Trim());
-            TempData["Success"] = "Cập nhật trạng thái vé thành công!";
+            var result = ticketService.UpdateTicketStatus(id, status.Trim());
+            TempData[result.Success ? "Success" : "Error"] = result.Message;
             return RedirectToAction("QuanLyVe");
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult XoaVe(string id)
         {
-            ticketService.DeleteTicket(id);
+            var result = ticketService.DeleteTicket(id);
+            TempData[result.Success ? "Success" : "Error"] = result.Message;
             return RedirectToAction("QuanLyVe");
         }
 
