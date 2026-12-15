@@ -307,7 +307,11 @@
                                     </form>
                                 </div>
 
-                                <div class="text-muted small mt-3">
+                                <div class="text-muted small mt-3" id="sepayStatusBox">
+                                    <span class="spinner-grow spinner-grow-sm text-warning me-1" id="sepaySpinner" role="status"></span>
+                                    <span id="sepayStatusText">Đang tự động kiểm tra giao dịch chuyển khoản qua SePay (mỗi 3 giây)...</span>
+                                </div>
+                                <div class="text-muted small mt-2">
                                     <i class="bi bi-shield-check text-success me-1"></i> Sau khi chuyển khoản, hệ thống sẽ tự động gửi vé điện tử (E-Ticket) qua Email và lưu vào tài khoản của bạn.
                                 </div>
                             </div>
@@ -365,6 +369,51 @@
 
     updateTimer();
     var timerInterval = setInterval(updateTimer, 1000);
+
+    // Tự động kiểm tra giao dịch qua SePay mỗi 3 giây
+    var sepayChecking = false;
+    var sepayPaid = false;
+    function pollSePayPayment() {
+        if (sepayChecking || sepayPaid || totalSeconds <= 0) return;
+        sepayChecking = true;
+
+        $.ajax({
+            url: '@Url.Action("KiemTraSePay", "Payment")',
+            type: 'GET',
+            data: { maDonHang: '@Model.MA_DONHANG.Trim()' },
+            cache: false,
+            success: function(res) {
+                if (!res) return;
+                if (res.paid) {
+                    sepayPaid = true;
+                    clearInterval(sepayPollInterval);
+                    clearInterval(timerInterval);
+                    var statusText = document.getElementById("sepayStatusText");
+                    var spinner = document.getElementById("sepaySpinner");
+                    if (spinner) spinner.style.display = "none";
+                    if (statusText) statusText.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> <strong class="text-success">Đã nhận tiền chuyển khoản thành công! Đang xuất vé...</strong>';
+                    showToast(res.message || "Đã nhận chuyển khoản thành công! Đang chuyển sang vé điện tử...", "success");
+                    setTimeout(function() {
+                        window.location.href = res.redirectUrl;
+                    }, 1000);
+                } else if (res.configured === false) {
+                    clearInterval(sepayPollInterval);
+                    var spinner = document.getElementById("sepaySpinner");
+                    var statusText = document.getElementById("sepayStatusText");
+                    if (spinner) spinner.style.display = "none";
+                    if (statusText) {
+                        statusText.innerHTML = '<i class="bi bi-info-circle text-info me-1"></i> ' + (res.reason ? (res.reason + ' — vui lòng bấm nút xác nhận bên trên sau khi chuyển khoản.') : 'Vui lòng chuyển khoản theo mã QR rồi bấm nút xác nhận bên trên.');
+                    }
+                }
+            },
+            complete: function() {
+                sepayChecking = false;
+            }
+        });
+    }
+
+    pollSePayPayment();
+    var sepayPollInterval = setInterval(pollSePayPayment, 3000);
 
     // Xác nhận đã thanh toán VietQR
     function confirmVietQRPaid() {

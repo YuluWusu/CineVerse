@@ -57,8 +57,9 @@
                                 <a href="/Admin/SuaPhong/@item.MA_PHONG" class="btn-icon edit" title="Sửa">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
-                                <form action="/Admin/XoaPhong/@item.MA_PHONG" method="post" style="display:inline;" onsubmit="return confirm('Xóa phòng sẽ xóa luôn toàn bộ ghế của phòng này. Bạn có chắc chắn?');">
+                                <form action="@Url.Action("XoaPhong", "Admin")" method="post" style="display:inline;" onsubmit="return confirm('Xóa phòng sẽ xóa luôn toàn bộ ghế của phòng này. Bạn có chắc chắn?');">
                                     @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@((item.MA_PHONG ?? "").Trim())" />
                                     <button type="submit" class="btn-icon del" title="Xóa">
                                         <i class="bi bi-trash3"></i>
                                     </button>

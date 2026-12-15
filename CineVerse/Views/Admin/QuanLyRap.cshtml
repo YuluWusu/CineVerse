@@ -45,8 +45,9 @@
                                 <a href="/Admin/SuaRap/@item.MA_RAP" class="btn-icon edit" title="Sửa">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
-                                <form action="/Admin/XoaRap/@item.MA_RAP" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa rạp này?');">
+                                <form action="@Url.Action("XoaRap", "Admin")" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa rạp này?');">
                                     @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@((item.MA_RAP ?? "").Trim())" />
                                     <button type="submit" class="btn-icon del" title="Xóa">
                                         <i class="bi bi-trash3"></i>
                                     </button>

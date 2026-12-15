@@ -1097,18 +1097,35 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     return View(loaiGhe);
                 }
 
-                loaiGhe.MA_LOAIGHE = cinemaService.GenerateNextSeatTypeId();
-                cinemaService.AddSeatType(loaiGhe);
-                TempData["Success"] = "Thêm loại ghế thành công!";
-                return RedirectToAction("QuanLyLoaiGhe");
+                try
+                {
+                    loaiGhe.MA_LOAIGHE = cinemaService.GenerateNextSeatTypeId();
+                    cinemaService.AddSeatType(loaiGhe);
+                    TempData["Success"] = "Thêm loại ghế thành công!";
+                    return RedirectToAction("QuanLyLoaiGhe");
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = "Không thể thêm loại ghế: " + ex.Message;
+                    return View(loaiGhe);
+                }
             }
             return View(loaiGhe);
         }
 
         public ActionResult SuaLoaiGhe(string id)
         {
-            var loaiGhe = cinemaService.GetSeatTypeById(id);
-            if (loaiGhe == null) return HttpNotFound();
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                TempData["Error"] = "Mã loại ghế không hợp lệ.";
+                return RedirectToAction("QuanLyLoaiGhe");
+            }
+            var loaiGhe = cinemaService.GetSeatTypeById(id.Trim());
+            if (loaiGhe == null)
+            {
+                TempData["Error"] = "Không tìm thấy loại ghế cần sửa.";
+                return RedirectToAction("QuanLyLoaiGhe");
+            }
             return View(loaiGhe);
         }
 
@@ -1129,12 +1146,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             {
                 if (cinemaService.IsSeatTypeNameExists(loaiGhe.TEN_LOAIGHE, loaiGhe.MA_LOAIGHE))
                 {
-                    TempData["Error"] = "Tên loại ghế đã tồn tại!";
+                    ModelState.AddModelError("TEN_LOAIGHE", "Tên loại ghế đã tồn tại. Vui lòng chọn tên khác.");
                     return View(loaiGhe);
                 }
-                cinemaService.UpdateSeatType(loaiGhe);
-                TempData["Success"] = "Cập nhật loại ghế thành công!";
-                return RedirectToAction("QuanLyLoaiGhe");
+                try
+                {
+                    cinemaService.UpdateSeatType(loaiGhe);
+                    TempData["Success"] = "Cập nhật loại ghế thành công!";
+                    return RedirectToAction("QuanLyLoaiGhe");
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = "Không thể cập nhật loại ghế: " + ex.Message;
+                    return View(loaiGhe);
+                }
             }
             return View(loaiGhe);
         }
@@ -1143,12 +1168,35 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult XoaLoaiGhe(string id)
         {
-            if (!cinemaService.CanDeleteSeatType(id))
+            if (string.IsNullOrWhiteSpace(id))
             {
-                TempData["Error"] = "Loại ghế đang được sử dụng, không thể xóa.";
+                TempData["Error"] = "Mã loại ghế không hợp lệ.";
                 return RedirectToAction("QuanLyLoaiGhe");
             }
-            cinemaService.DeleteSeatType(id);
+
+            string cleanId = id.Trim();
+            var lg = cinemaService.GetSeatTypeById(cleanId);
+            if (lg == null)
+            {
+                TempData["Error"] = "Không tìm thấy loại ghế cần xóa.";
+                return RedirectToAction("QuanLyLoaiGhe");
+            }
+
+            if (!cinemaService.CanDeleteSeatType(cleanId))
+            {
+                TempData["Error"] = $"Loại ghế \"{lg.TEN_LOAIGHE.Trim()}\" ({cleanId}) đang được gán cho ghế trong phòng chiếu, không thể xóa.";
+                return RedirectToAction("QuanLyLoaiGhe");
+            }
+
+            try
+            {
+                cinemaService.DeleteSeatType(cleanId);
+                TempData["Success"] = $"Đã xóa loại ghế \"{lg.TEN_LOAIGHE.Trim()}\" ({cleanId}) thành công!";
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = $"Không thể xóa loại ghế \"{lg.TEN_LOAIGHE.Trim()}\" do đang có dữ liệu ràng buộc liên quan.";
+            }
             return RedirectToAction("QuanLyLoaiGhe");
         }
 

@@ -9,9 +9,6 @@
         <div class="adm-card-title">
             <i class="bi bi-grid-3x3-gap-fill"></i> Danh sách loại ghế
         </div>
-        <a href="@Url.Action("ThemLoaiGhe")" class="btn-adm-primary">
-            <i class="bi bi-plus-lg"></i> Thêm loại ghế
-        </a>
     </div>
 
     @if (TempData["Success"] != null)
@@ -43,12 +40,13 @@
                             <td><strong>@item.TEN_LOAIGHE</strong></td>
                             <td><strong class="text-accent">@String.Format("{0:0,0}", item.GIATVE)đ</strong></td>
                             <td>
-                                <a href="/Admin/SuaLoaiGhe/@item.MA_LOAIGHE.Trim()" class="btn-icon edit">
+                                <a href="@Url.Action("SuaLoaiGhe", "Admin", new { id = (item.MA_LOAIGHE ?? "").Trim() })" class="btn-icon edit" title="Sửa loại ghế">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <form action="@Url.Action("XoaLoaiGhe", new { id = item.MA_LOAIGHE })" method="post" style="display:inline;" onsubmit="return confirm('Xóa?')">
+                                <form action="@Url.Action("XoaLoaiGhe", "Admin")" method="post" style="display:inline;" onsubmit="return confirm('Bạn có chắc chắn muốn xóa loại ghế @HttpUtility.JavaScriptStringEncode((item.TEN_LOAIGHE ?? "").Trim())?');">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn-icon del"><i class="bi bi-trash"></i></button>
+                                    <input type="hidden" name="id" value="@((item.MA_LOAIGHE ?? "").Trim())" />
+                                    <button type="submit" class="btn-icon del" title="Xóa loại ghế"><i class="bi bi-trash"></i></button>
                                 </form>
                             </td>
                         </tr>

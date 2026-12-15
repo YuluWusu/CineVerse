@@ -498,12 +498,44 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 return RedirectToAction("Index");
             }
 
-            // 1. Xác định khách hàng đặt (khách chưa đăng nhập lưu null)
+            // 1. Xác định khách hàng đặt (nếu là khách vãng lai, tự động dùng/tạo hồ sơ KH vãng lai TK000 để thỏa CK_DONHANG_NGUOITAO)
             string maKh = null;
             var sessionKh = Session["KhachHang"] as KHACHHANG;
             if (sessionKh != null && !string.IsNullOrEmpty(sessionKh.MA_KHACHHANG))
             {
                 maKh = sessionKh.MA_KHACHHANG.Trim();
+            }
+            else
+            {
+                const string guestId = "TK000";
+                bool hasGuestKh = db.KHACHHANGs.Any(k => k.MA_KHACHHANG.Trim() == guestId);
+                if (!hasGuestKh)
+                {
+                    bool hasGuestTk = db.TAIKHOANs.Any(t => t.MA_TAIKHOAN.Trim() == guestId);
+                    if (!hasGuestTk)
+                    {
+                        db.TAIKHOANs.Add(new TAIKHOAN
+                        {
+                            MA_TAIKHOAN = guestId,
+                            HOTEN = "Khách vãng lai",
+                            SDT = "0000000000",
+                            EMAIL = "guest@cineverse.vn",
+                            MATKHAU = Helpers.PasswordHelper.HashPassword(Guid.NewGuid().ToString("N")),
+                            NGAYTAO = DateTime.Now,
+                            TRANGTHAI = "HoatDong"
+                        });
+                    }
+
+                    db.KHACHHANGs.Add(new KHACHHANG
+                    {
+                        MA_KHACHHANG = guestId,
+                        CCCD = null,
+                        DIEMTICHLUY = 0,
+                        HANGTHANHVIEN = "Member"
+                    });
+                    db.SaveChanges();
+                }
+                maKh = guestId;
             }
 
             // 2. Lấy mã lịch chiếu (từ vé đầu tiên nếu có, hoặc lịch chiếu mới nhất đang mở)
@@ -573,6 +605,10 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             string maDonHang = "DH" + soDonHang.ToString("D3");
             string maCheckIn = "CV-" + Guid.NewGuid().ToString("N").Substring(0, 8).ToUpper();
 
+            string phuongThuc = string.IsNullOrWhiteSpace(form.PhuongThucThanhToan) ? "VietQR" : form.PhuongThucThanhToan.Trim();
+            bool isOnlinePayment = phuongThuc.Equals("VietQR", StringComparison.OrdinalIgnoreCase)
+                || phuongThuc.Equals("VNPay", StringComparison.OrdinalIgnoreCase);
+
             var donHang = new DONHANG
             {
                 MA_DONHANG = maDonHang,
@@ -584,9 +620,9 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                 TIENMONAN = tienMonAn,
                 TIENGIAM = tongGiam,
                 TONGTIEN = tongThanhToan,
-                TRANGTHAI = (form.PhuongThucThanhToan == "TaiQuay") ? "ChoThanhToan" : "DaThanhToan",
-                PHUONGTHUCTHANHTOAN = form.PhuongThucThanhToan ?? "VietQR",
-                TRANGTHAITHANHTOAN = (form.PhuongThucThanhToan == "TaiQuay") ? "ChuaThanhToan" : "DaThanhToan",
+                TRANGTHAI = "ChoThanhToan",
+                PHUONGTHUCTHANHTOAN = phuongThuc,
+                TRANGTHAITHANHTOAN = "ChuaThanhToan",
                 MACHECKIN = maCheckIn,
                 TRANGTHAISOATVE = "ChuaSoatVe",
                 TRANGTHAINHANBAPNUOC = tienMonAn > 0 ? "ChuaNhan" : "KhongCo"
@@ -650,7 +686,7 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
                     MA_LICHCHIEU = item.MaLichChieu,
                     MA_GHE = item.MaGhe,
                     DONGIA = item.DonGia,
-                    TRANGTHAI = (form.PhuongThucThanhToan == "TaiQuay") ? "Đã đặt" : "Đã thanh toán"
+                    TRANGTHAI = "Đã đặt"
                 };
 
                 db.VEs.Add(ve);
@@ -738,16 +774,20 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
 
                 throw new Exception(chiTietLoi, ex);
             }
-            // 7. Cộng điểm tích lũy thành viên khi đơn đã thanh toán
-            if (!string.IsNullOrEmpty(maKh) && form.PhuongThucThanhToan != "TaiQuay")
-            {
-                LoyaltyService.Instance.CongDiemVaXetHang(maKh, donHang.TONGTIEN, db);
-            }
-
-            // 8. Dọn dẹp giỏ hàng (cả Session lẫn lưu trữ bền vững)
+            // 7. Dọn dẹp giỏ hàng (cả Session lẫn lưu trữ bền vững)
             Session.Remove("GioHang");
             Session.Remove("MaKhuyenMaiGioHang");
             PersistCart(new List<GioHangItem>());
+
+            // 8. Điều hướng sang đúng cổng thanh toán nếu chọn online (VietQR / VNPay)
+            if (isOnlinePayment)
+            {
+                if (phuongThuc.Equals("VNPay", StringComparison.OrdinalIgnoreCase))
+                {
+                    return RedirectToAction("ThanhToanVNPay", "Payment", new { maDonHang = maDonHang });
+                }
+                return RedirectToAction("ThanhToanVietQR", "Payment", new { maDonHang = maDonHang });
+            }
 
             TempData["ToastMessage"] = "Đặt hàng thành công! Mã đơn của bạn là: " + maDonHang;
             TempData["ToastType"] = "success";

@@ -1,10 +1,15 @@
-    using System;
+using System;
 using System.Configuration;
+using System.Globalization;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using System.Web.Mvc;
 using DoAn_QuanLyVeXemPhimTrucTiep.Helpers;
 using DoAn_QuanLyVeXemPhimTrucTiep.Models;
 using DoAn_QuanLyVeXemPhimTrucTiep.Services;
+using Newtonsoft.Json.Linq;
 using System.Threading.Tasks;
 
 namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
@@ -300,6 +305,118 @@ namespace DoAn_QuanLyVeXemPhimTrucTiep.Controllers
             }
 
             return Json(new { success = false, message = "Không thể cập nhật trạng thái đơn hàng." });
+        }
+
+        private static readonly HttpClient _sepayHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+
+        /// <summary>
+        /// Kiểm tra tự động giao dịch chuyển khoản qua SePay User API (polling mỗi 3 giây trên trang VietQR)
+        /// </summary>
+        [HttpGet]
+        public async Task<ActionResult> KiemTraSePay(string maDonHang)
+        {
+            if (string.IsNullOrWhiteSpace(maDonHang))
+            {
+                return Json(new { paid = false, configured = false }, JsonRequestBehavior.AllowGet);
+            }
+
+            string cleanOrderId = maDonHang.Trim();
+            var donHang = _bookingService.GetOrderById(cleanOrderId);
+            if (donHang == null || donHang.TRANGTHAI == "DaHuy" || donHang.TRANGTHAITHANHTOAN == "DaHuy")
+            {
+                return Json(new { paid = false, cancelled = true }, JsonRequestBehavior.AllowGet);
+            }
+
+            string eTicketUrl = Url.Action("ETicket", "Payment", new { maDonHang = cleanOrderId });
+            if (donHang.TRANGTHAITHANHTOAN == "DaThanhToan")
+            {
+                return Json(new { paid = true, redirectUrl = eTicketUrl }, JsonRequestBehavior.AllowGet);
+            }
+
+            string apiToken = ConfigurationManager.AppSettings["SePayApiToken"];
+            if (string.IsNullOrWhiteSpace(apiToken) || apiToken == "YOUR_SEPAY_API_TOKEN")
+            {
+                return Json(new { paid = false, configured = false }, JsonRequestBehavior.AllowGet);
+            }
+
+            string accountNo = ConfigurationManager.AppSettings["VietQR_AccountNo"] ?? "";
+            string url = "https://my.sepay.vn/userapi/transactions/list?limit=20";
+            if (!string.IsNullOrWhiteSpace(accountNo))
+            {
+                url += "&account_number=" + Uri.EscapeDataString(accountNo.Trim());
+            }
+
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+                {
+                    req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiToken.Trim());
+                    req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                    using (var res = await _sepayHttp.SendAsync(req))
+                    {
+                        if (!res.IsSuccessStatusCode)
+                        {
+                            return Json(new
+                            {
+                                paid = false,
+                                configured = false,
+                                reason = "SePay API trả về " + (int)res.StatusCode + " (" + res.StatusCode + ")"
+                            }, JsonRequestBehavior.AllowGet);
+                        }
+
+                        string body = await res.Content.ReadAsStringAsync();
+                        var json = JObject.Parse(body);
+                        var transactions = json["transactions"] as JArray;
+
+                        if (transactions != null)
+                        {
+                            string expectedToken = Regex.Replace(cleanOrderId, @"[^A-Za-z0-9]", "").ToUpperInvariant();
+                            decimal expectedAmount = Math.Round(donHang.TONGTIEN);
+
+                            foreach (var tx in transactions)
+                            {
+                                string content = (string)tx["transaction_content"] ?? "";
+                                string normalizedContent = Regex.Replace(content, @"[^A-Za-z0-9]", "").ToUpperInvariant();
+                                string amountInStr = (string)tx["amount_in"] ?? "0";
+                                decimal amountIn = 0m;
+                                decimal.TryParse(amountInStr, NumberStyles.Any, CultureInfo.InvariantCulture, out amountIn);
+
+                                if (amountIn >= expectedAmount && normalizedContent.Contains(expectedToken))
+                                {
+                                    string sepayId = ((string)tx["id"] ?? DateTime.Now.ToString("yyyyMMddHHmmss")).Trim();
+                                    bool updated = _bookingService.UpdatePaymentStatus(donHang.MA_DONHANG, "DaThanhToan", "SEPAY-" + sepayId, "VietQR");
+                                    if (updated)
+                                    {
+                                        ReleaseHoldForOrder(donHang);
+                                        try
+                                        {
+                                            await new EmailService().SendTicketConfirmationAsync(donHang);
+                                        }
+                                        catch (Exception emailEx)
+                                        {
+                                            System.Diagnostics.Debug.WriteLine("[SEPAY] Lỗi gửi email: " + emailEx.Message);
+                                        }
+
+                                        return Json(new
+                                        {
+                                            paid = true,
+                                            message = "Đã nhận chuyển khoản thành công qua SePay!",
+                                            redirectUrl = eTicketUrl
+                                        }, JsonRequestBehavior.AllowGet);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[SEPAY] Lỗi kiểm tra giao dịch: " + ex.Message);
+            }
+
+            return Json(new { paid = false, configured = true }, JsonRequestBehavior.AllowGet);
         }
 
         #endregion
